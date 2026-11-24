@@ -1,0 +1,39 @@
+{
+  "parameters": {
+    "cloud_model": {
+      "defaultValue": {
+        "value": "gemini-3.5-flash-lite"
+      },
+      "description": "Cloud fallback model for hybrid calls",
+      "valueType": "STRING"
+    },
+    "chat_model": {
+      "defaultValue": {
+        "value": "gemini-3.8-flash"
+      },
+      "description": "Model for function-calling chat (cloud only)",
+      "valueType": "STRING"
+    },
+    "prompts": {
+      "defaultValue": {
+        "value": "{}"
+      },
+      "description": "JSON map task->system prompt override",
+      "valueType": "STRING"
+    },
+    "default_title_keywords": {
+      "defaultValue": {
+        "value": "engineer,developer"
+      },
+      "description": "Default radar title filter",
+      "valueType": "STRING"
+    },
+    "default_locations": {
+      "defaultValue": {
+        "value": "remote"
+      },
+      "description": "Default radar location filter",
+      "valueType": "STRING"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-*/
+lib/
+*.log
+.env
+.env.*
+!.env.example
+.firebase/
+.firebaserc.local
+*.pem
+functions/lib/
+coverage/
+.DS_Store

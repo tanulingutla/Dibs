@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // A user can read/write only their own profile and its subcollections
+    // (companies, jobs, projects, applications, resumes, ...).
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+      match /{sub=**} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+
+    // Everything else (e.g. the Trigger Email "mail" queue, the poller's shared
+    // feed cache) is written by Cloud Functions with the Admin SDK only.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
