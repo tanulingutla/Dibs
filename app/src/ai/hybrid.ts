@@ -58,7 +58,7 @@ export class OnDeviceUnavailableError extends Error {
 }
 
 let aiInstance: AI | undefined;
-function ai(): AI {
+export function ai(): AI {
   // Limited-use App Check tokens enable replay protection for AI Logic requests.
   aiInstance ??= getAI(getFirebase().app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true });
   return aiInstance;

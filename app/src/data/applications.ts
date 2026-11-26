@@ -43,14 +43,14 @@ export async function addApplication(input: NewApplication): Promise<string> {
 }
 
 /** Status change inside a transaction so manual edits and Gmail sync can't clobber each other. */
-export async function setStatus(id: string, to: Status, by: ChangeSource = "user", note?: string): Promise<void> {
+export async function setStatus(id: string, to: Status, by: ChangeSource = "user", note?: string, at = Date.now()): Promise<void> {
   const { db } = getFirebase();
   const ref = doc(appsCol(), id);
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists()) throw new Error("Application not found");
     const current = { id, ...(snap.data() as Omit<Application, "id">) };
-    const next = transition(current, to, by, Date.now(), note);
+    const next = transition(current, to, by, at, note);
     if (next === current) return;
     const { id: _id, ...data } = next;
     tx.set(ref, data);
@@ -72,6 +72,7 @@ export interface JobLike {
   applyUrl: string;
   location: string;
   postedAt: number | null;
+  postedAtPrecision?: "exact" | "day" | "unknown";
 }
 
 /**
@@ -92,7 +93,8 @@ export async function trackJob(job: JobLike, status: "found" | "applied"): Promi
     status: "found",
     source: "radar",
     jobId: job.id,
-    postedAt: job.postedAt,
+    // Only exact posting times feed the "applied within X minutes of posting" stat.
+    postedAt: job.postedAtPrecision === "day" || job.postedAtPrecision === "unknown" ? null : job.postedAt,
   });
   if (status === "applied") await setStatus(id, "applied", "apply");
   return id;

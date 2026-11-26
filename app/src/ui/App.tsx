@@ -1,20 +1,19 @@
-import { useEffect, useState } from "react";
-import { APP_NAME, IS_EXTENSION, missingConfig } from "../config";
+import { useEffect, useMemo, useState } from "react";
+import { APP_NAME, IS_EXTENSION, env, missingConfig } from "../config";
 import { signIn, signOut, watchUser, type User } from "../firebase/auth";
 import { initRemoteConfig } from "../firebase/remoteConfig";
 import { usePrivateMode } from "../ai/privacy";
+import { useApplications } from "../data/applications";
 import { ErrorNote, Spinner } from "./common";
-import { JdQuickRead } from "./JdQuickRead";
+import { Ask } from "./Ask";
+import { GmailSync } from "./GmailSync";
+import { Insights } from "./Insights";
+import { NavContext, TABS, navFromUrl, type Nav, type NavState, type Tab } from "./nav";
+import { Radar } from "./Radar";
+import { Resume } from "./Resume";
 import { Settings } from "./Settings";
 import { Tracker } from "./Tracker";
-
-type Tab = "tracker" | "ai" | "settings";
-
-const TABS: { id: Tab; label: string }[] = [
-  { id: "tracker", label: "Tracker" },
-  { id: "ai", label: "Read a JD" },
-  { id: "settings", label: "Settings" },
-];
+import { Vault } from "./Vault";
 
 export function App() {
   if (missingConfig.length) return <SetupNeeded />;
@@ -23,12 +22,13 @@ export function App() {
 
 function AuthGate() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
+  const [rcReady, setRcReady] = useState(false);
   useEffect(() => {
-    initRemoteConfig();
+    initRemoteConfig().finally(() => setRcReady(true));
     return watchUser(setUser);
   }, []);
 
-  if (user === undefined)
+  if (user === undefined || !rcReady)
     return (
       <div className="center">
         <Spinner label="Starting" />
@@ -43,12 +43,14 @@ function SignIn() {
   const [error, setError] = useState<unknown>(null);
   return (
     <main className="signin">
-      <Logo size={48} />
+      <Logo size={52} />
       <h1>{APP_NAME}</h1>
-      <p className="signin__pitch">
-        Catch new jobs within minutes. Apply with an honest, tailored resume. Track every application. AI runs on your
-        device first.
-      </p>
+      <p className="signin__pitch">Catch new jobs within minutes. Apply with an honest, tailored resume. Track every application.</p>
+      <ul className="signin__points">
+        <li>Watches official job feeds every 5 minutes and emails you new matches</li>
+        <li>Resumes written only from your own records, with every claim checked</li>
+        <li>AI runs on your device first (Gemini Nano); your emails never leave it</li>
+      </ul>
       <button
         className="btn btn--primary btn--lg"
         disabled={busy}
@@ -73,39 +75,94 @@ function SignIn() {
 }
 
 function Shell({ user }: { user: User }) {
-  const [tab, setTab] = useState<Tab>("tracker");
+  const [nav, setNav] = useState<NavState>(navFromUrl);
   const [privateMode] = usePrivateMode();
+  const value: Nav = useMemo(() => ({ ...nav, go: (tab: Tab, jobId: string | null = null) => setNav({ tab, jobId }) }), [nav]);
+
+  // Keep the URL in sync so reloads and shared links land on the same tab.
+  useEffect(() => {
+    const p = new URLSearchParams();
+    if (nav.tab !== "radar") p.set("tab", nav.tab);
+    if (nav.jobId) p.set("job", nav.jobId);
+    const path = location.pathname.replace(/\/open$/, "/");
+    history.replaceState(null, "", `${path}${p.toString() ? `?${p}` : ""}`);
+  }, [nav]);
+
   return (
-    <div className={`shell ${IS_EXTENSION ? "shell--panel" : "shell--web"}`}>
-      <header className="topbar">
-        <div className="brand">
-          <Logo size={22} />
-          <span>{APP_NAME}</span>
-        </div>
-        {privateMode && (
-          <span className="chip chip--private" title="All AI runs on-device only">
-            Private
-          </span>
-        )}
-        <div className="topbar__spacer" />
-        <button className="btn btn--ghost btn--sm" onClick={signOut} title={user.email ?? ""}>
-          Sign out
-        </button>
-      </header>
-      <nav className="tabs" role="tablist">
-        {TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} className="tab" onClick={() => setTab(t.id)}>
-            {t.label}
+    <NavContext.Provider value={value}>
+      <div className={`shell ${IS_EXTENSION ? "shell--panel" : "shell--web"}`}>
+        <header className="topbar">
+          <div className="brand">
+            <Logo size={22} />
+            <span>{APP_NAME}</span>
+          </div>
+          {privateMode && (
+            <button className="chip chip--private" title="All AI runs on-device only" onClick={() => value.go("settings")}>
+              Private
+            </button>
+          )}
+          <div className="topbar__spacer" />
+          {IS_EXTENSION && (
+            <a className="btn btn--ghost btn--sm" href={env.dashboardUrl} target="_blank" rel="noreferrer" title="Open the full dashboard">
+              Dashboard ↗
+            </a>
+          )}
+          <button className="btn btn--ghost btn--sm" onClick={signOut} title={user.email ?? ""}>
+            Sign out
           </button>
-        ))}
-      </nav>
-      <main className="content">
-        {tab === "tracker" && <Tracker />}
-        {tab === "ai" && <JdQuickRead />}
-        {tab === "settings" && <Settings />}
-      </main>
-    </div>
+        </header>
+        <nav className="tabs" role="tablist" aria-label="Sections">
+          {TABS.map((t) => (
+            <button key={t.id} role="tab" aria-selected={nav.tab === t.id} className="tab" onClick={() => value.go(t.id)}>
+              {t.label}
+            </button>
+          ))}
+        </nav>
+        <main className="content" role="tabpanel">
+          {!IS_EXTENSION && <OpenInExtension />}
+          {nav.tab === "radar" && <Radar />}
+          {nav.tab === "tracker" && <TrackerTab />}
+          {nav.tab === "resume" && <Resume key={nav.jobId ?? "none"} />}
+          {nav.tab === "vault" && <Vault />}
+          {nav.tab === "insights" && <Insights />}
+          {nav.tab === "ask" && <Ask />}
+          {nav.tab === "settings" && <Settings />}
+        </main>
+      </div>
+    </NavContext.Provider>
   );
+}
+
+function TrackerTab() {
+  const { items } = useApplications();
+  return (
+    <>
+      <GmailSync apps={items} />
+      <Tracker />
+    </>
+  );
+}
+
+/** Email deep links land on the dashboard (/open?job=...). If the extension is installed, hand off to it. */
+function OpenInExtension() {
+  const [state, setState] = useState<"idle" | "opened" | "absent">("idle");
+  const extId = import.meta.env.VITE_EXTENSION_ID as string | undefined;
+  const job = new URLSearchParams(location.search).get("job");
+  const fromEmail = location.pathname.endsWith("/open");
+
+  useEffect(() => {
+    if (!fromEmail || !job || !extId) return;
+    const rt = (globalThis as unknown as { chrome?: { runtime?: { sendMessage?: (...a: unknown[]) => void; lastError?: unknown } } }).chrome?.runtime;
+    if (!rt?.sendMessage) return setState("absent");
+    try {
+      rt.sendMessage(extId, { type: "earlybird:open-job", jobId: job }, (res: { ok?: boolean } | undefined) => setState(res?.ok ? "opened" : "absent"));
+    } catch {
+      setState("absent");
+    }
+  }, [fromEmail, job, extId]);
+
+  if (state !== "opened") return null;
+  return <div className="note note--info">Opened this job in the Earlybird extension. You can also work on it here.</div>;
 }
 
 function SetupNeeded() {

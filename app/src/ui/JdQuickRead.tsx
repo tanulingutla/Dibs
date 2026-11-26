@@ -10,7 +10,7 @@ Requirements: 3+ years backend experience, Go or TypeScript, PostgreSQL, REST/gR
 Nice to have: Kafka, Terraform, experience with robotics telemetry.`;
 
 /** Step 1 demo: one hybrid AI call (JD -> structured skills) with an On-device / Cloud badge. */
-export function JdQuickRead() {
+export function JdQuickRead({ embedded = false }: { embedded?: boolean }) {
   const [jd, setJd] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -28,8 +28,8 @@ export function JdQuickRead() {
     }
   }
 
-  return (
-    <Card title="Read a job description" aside={result && <AiBadge meta={result} />}>
+  const body = (
+    <>
       <p className="muted">Paste a posting and extract its title and skills. Runs on-device when Gemini Nano is available.</p>
       <textarea
         className="input textarea"
@@ -57,6 +57,18 @@ export function JdQuickRead() {
           <SkillList label="Nice to have" skills={result.data.nice_to_have_skills} quiet />
         </div>
       )}
+    </>
+  );
+  if (embedded)
+    return (
+      <>
+        {result && <div className="row row--tight" style={{ marginBottom: 6 }}><AiBadge meta={result} /></div>}
+        {body}
+      </>
+    );
+  return (
+    <Card title="Read a job description" aside={result && <AiBadge meta={result} />}>
+      {body}
     </Card>
   );
 }

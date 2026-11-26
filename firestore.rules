@@ -50,6 +50,18 @@ service cloud.firestore {
         && nullableNum(d.postedAt) && d.firstSeenAt is number;
     }
 
+    function strList(v, maxItems, maxLen) { return v is list && v.size() <= maxItems; }
+
+    function validRecord(d) {
+      return d.keys().hasOnly(['kind', 'title', 'org', 'location', 'start', 'end', 'stack', 'responsibilities',
+                               'outcomes', 'links', 'summary', 'updatedAt'])
+        && d.kind in ['experience', 'project', 'education']
+        && str(d.title, 200) && d.title.size() > 0 && str(d.org, 200) && str(d.location, 120)
+        && str(d.start, 10) && str(d.end, 10)
+        && strList(d.stack, 60, 80) && strList(d.responsibilities, 30, 400) && strList(d.outcomes, 30, 400)
+        && strList(d.links, 10, 2048) && str(d.summary, 2000) && d.updatedAt is number;
+    }
+
     function validProfile(d) {
       return (!('filters' in d) || (d.filters.titleKeywords is list && d.filters.titleKeywords.size() <= 50
                                     && d.filters.excludeKeywords is list && d.filters.excludeKeywords.size() <= 50
@@ -70,6 +82,29 @@ service cloud.firestore {
       match /jobs/{jobId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid) && validJob(request.resource.data);
+      }
+
+      // Project Vault: the user's own structured records (the only source for resume bullets).
+      match /vault/{recordId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validRecord(request.resource.data);
+      }
+
+      // Generated resumes: bullets carry source_record_id; gap reports.
+      match /resumes/{resumeId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && str(request.resource.data.jobTitle, 300) && str(request.resource.data.company, 200)
+          && request.resource.data.bullets is list && request.resource.data.bullets.size() <= 40
+          && request.resource.data.gaps is list && request.resource.data.gaps.size() <= 20;
+      }
+
+      // Gmail sync state: processed message ids + last sync time only (never email content).
+      match /private/gmail {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['processedIds', 'lastSyncAt'])
+          && request.resource.data.processedIds is list && request.resource.data.processedIds.size() <= 2000;
       }
 
       match /applications/{appId} {
