@@ -3,6 +3,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  documentId,
   getDoc,
   getDocs,
   limit,
@@ -133,6 +134,7 @@ export interface AddResult {
   name?: string;
   ats?: AtsRef["kind"] | "pending";
   error?: string;
+  company?: Company;
 }
 
 /**
@@ -199,7 +201,7 @@ export async function addCompanies(urls: string[], existing: Company[]): Promise
     await setDoc(ref, company);
     known.add(url.toLowerCase());
     if (feedId) knownFeeds.add(feedId);
-    results.push({ url, outcome: "added", name: company.name, ats: ats?.kind ?? "pending" });
+    results.push({ url, outcome: "added", name: company.name, ats: ats?.kind ?? "pending", company: { ...company, id: ref.id } });
   }
   return results;
 }
@@ -233,7 +235,7 @@ export async function applyPlan(c: Company, jobs: NormalizedJob[], filters: Rada
   // Only check the ones we may write; Firestore "in" supports 30 ids per query.
   const ids = plan.upserts.map((u) => u.id);
   for (let i = 0; i < ids.length; i += 30) {
-    const snap = await getDocs(query(jobsCol(), where("__name__", "in", ids.slice(i, i + 30))));
+    const snap = await getDocs(query(jobsCol(), where(documentId(), "in", ids.slice(i, i + 30))));
     snap.docs.forEach((d) => existing.add(d.id));
   }
   const batch = writeBatch(db());

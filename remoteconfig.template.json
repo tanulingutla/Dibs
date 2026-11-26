@@ -4,35 +4,35 @@
       "defaultValue": {
         "value": "gemini-3.5-flash-lite"
       },
-      "description": "Cloud fallback model for hybrid calls",
+      "description": "Cloud fallback model for every hybrid (on-device-first) AI call",
       "valueType": "STRING"
     },
     "chat_model": {
       "defaultValue": {
         "value": "gemini-3.8-flash"
       },
-      "description": "Model for function-calling chat (cloud only)",
+      "description": "Model for Ask (function calling; cloud only)",
       "valueType": "STRING"
     },
     "prompts": {
       "defaultValue": {
         "value": "{}"
       },
-      "description": "JSON map task->system prompt override",
+      "description": "JSON map of task -> system prompt override. Tasks: extract_job_skills, score_record, write_bullets, verify_bullet, gap_questions, import_resume, scan_careers_page, classify_email, chat_system",
       "valueType": "STRING"
     },
     "default_title_keywords": {
       "defaultValue": {
         "value": "engineer,developer"
       },
-      "description": "Default radar title filter",
+      "description": "Default radar title filter for new users",
       "valueType": "STRING"
     },
     "default_locations": {
       "defaultValue": {
-        "value": "remote"
+        "value": ""
       },
-      "description": "Default radar location filter",
+      "description": "Default radar location filter for new users (comma separated)",
       "valueType": "STRING"
     }
   }

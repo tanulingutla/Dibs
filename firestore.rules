@@ -17,7 +17,7 @@ service cloud.firestore {
         && str(d.location, 200)
         && d.status in ['found', 'applied', 'assessment', 'interview', 'offer', 'rejected']
         && d.source in ['manual', 'radar', 'tab']
-        && (d.jobId == null || str(d.jobId, 200))
+        && (d.jobId == null || str(d.jobId, 500))
         && nullableNum(d.postedAt) && nullableNum(d.appliedAt) && nullableNum(d.firstResponseAt)
         && d.createdAt is number && d.updatedAt is number
         && str(d.notes, 4000)

@@ -262,6 +262,7 @@ function FocusedJob({ job }: { job: Job }) {
 const ATS_LABEL: Record<string, string> = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", workday: "Workday", custom: "No feed · AI scan" };
 
 function Companies({ companies, loading, filters }: { companies: Company[]; loading: boolean; filters: RadarFilters | null }) {
+  const [baselining, setBaselining] = useState(false);
   const [open, setOpen] = useState(companies.length === 0);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -281,9 +282,17 @@ function Companies({ companies, loading, filters }: { companies: Company[]; load
       // Extension: ask once for permission to read non-ATS careers pages (to find embedded boards).
       const unknown = urls.filter((u) => !detectFromUrl(u));
       if (unknown.length) await requestOrigins(unknown);
-      setResults(await addCompanies(urls, companies));
+      const res = await addCompanies(urls, companies);
+      setResults(res);
       setText("");
       setTabChoices(null);
+      // Run the first (baseline) check right away in the browser so open roles show up instantly;
+      // the Cloud Function does the same server-side and takes over the 5-minute schedule.
+      const fresh = res.flatMap((r) => (r.company ? [r.company] : []));
+      if (fresh.length && filters) {
+        setBaselining(true);
+        checkNow(fresh, filters).finally(() => setBaselining(false));
+      }
     } catch (e) {
       setError(e);
     } finally {
@@ -371,6 +380,11 @@ function Companies({ companies, loading, filters }: { companies: Company[]; load
             </div>
           )}
           {results && <AddSummary results={results} />}
+          {baselining && (
+            <p className="small muted" role="status">
+              <Spinner label="Checking" /> Fetching current openings…
+            </p>
+          )}
           {error ? <ErrorNote error={error} /> : null}
         </>
       )}

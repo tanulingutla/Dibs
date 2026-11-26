@@ -1,25 +1,153 @@
 # Earlybird
 
-Catch new jobs within minutes, apply with an honest tailored resume, and track everything.
-Chrome extension (MV3 side panel) + web dashboard, built on Firebase with **hybrid AI**
-(Gemini Nano on-device first, cloud Gemini fallback).
+**Catch new jobs within minutes, apply with an honest tailored resume, and track everything.**
+A Chrome extension (MV3 side panel) and web dashboard built on Firebase, with **hybrid AI**: Gemini Nano runs on your device first, and Firebase AI Logic falls back to cloud Gemini only when it has to.
 
-> Full architecture write-up lands in step 6. This file currently covers setup.
+Built for #BuildHybridAI 2026 (Web / Chrome).
+
+## Why
+
+Early-career applicants lose on two fronts:
+
+1. **Timing.** Popular roles get hundreds of applicants in the first day. People who apply in the first hours are far more likely to be seen, but nobody can refresh 40 career sites all day.
+2. **Trust.** "AI resume" tools pad resumes with skills, metrics and titles the candidate never had. Recruiters catch it, and candidates get burned in interviews.
+
+Earlybird watches companies' **official** job feeds every 5 minutes and emails you the moment a matching role appears. It writes resumes **only from facts you entered**, and every bullet is traceable and checked. It tracks every application, reading your inbox **on-device** so your email never reaches a server.
+
+## Features
+
+| | |
+|---|---|
+| **Job Radar** | Add any number of companies by pasting career URLs or importing open tabs. Earlybird detects the applicant tracking system (Greenhouse, Lever, Ashby, Workday; also embedded boards found in a careers page's HTML) and uses its public feed. Sites without a feed get an **AI page scan** that can only pick links that exist on the page. A Cloud Function polls every 5 minutes and emails new matches with minutes since posting, the official apply link and a deep link. |
+| **Honest resume tailoring** | The **Project Vault** stores your experience as structured records. For a job: JD skills are extracted, **each record is scored in its own call**, ranking happens **in code**, and bullets are written from numbered source lines. Every bullet carries `source_record_id`. A **verification pass** (deterministic checks plus an AI fact-check against the exact source line) flags any invented number, date, technology or employer. Flagged bullets are kept out of the PDF until you fix them. A **gap report** lists missing JD skills with questions ("Did your Telemetry dashboard project use PostgreSQL?"); answering yes adds the skill to that record as evidence. |
+| **Tracker** | Statuses Found → Applied → Assessment → Interview → Offer / Rejected, with full history. Clicking **Apply** from the radar opens the official page, then asks "Did you submit?" and marks the card Applied. |
+| **Gmail, on-device** | With `gmail.readonly` via `chrome.identity`, application emails are classified **only on device** (Gemini Nano with `ONLY_ON_DEVICE`, plus a rule fallback) as applied / rejection / interview / assessment / offer, and the matching card is updated. Automatic updates never move a card backwards. Only the status change is stored; neither subject nor body is saved. |
+| **Insights** | Funnel, response rate, median time to first reply, **minutes from posting to applying**, applications per week, a per-company table, and applications with no reply in 14+ days. |
+| **Ask your job search** | Chat using Gemini **function calling** with `getApplications`, `getNewJobs`, `getJobFit`, `getGaps`, `getStats` and `updateStatus`. Status changes require an in-app confirmation. |
+
+## How hybrid AI is used
+
+All on-device-capable AI goes through one wrapper, [`app/src/ai/hybrid.ts`](app/src/ai/hybrid.ts):
+
+```ts
+getGenerativeModel(getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true }), {
+  mode: privateMode ? InferenceMode.ONLY_ON_DEVICE : InferenceMode.PREFER_ON_DEVICE,
+  onDeviceParams: {
+    createOptions: { expectedInputs: [{ type: "text", languages: ["en"] }], initialPrompts: [{ role: "system", ... }] },
+    promptOptions: { responseConstraint: jsonSchema },   // Gemini Nano structured output
+  },
+  inCloudParams: {
+    model: remoteConfig("cloud_model"),                    // gemini-3.5-flash-lite
+    generationConfig: { responseMimeType: "application/json", responseJsonSchema: jsonSchema },
+  },
+});
+```
+
+- **One JSON Schema per task** constrains both Gemini Nano (`responseConstraint`) and cloud Gemini (`responseJsonSchema`), so results have the same shape wherever they ran.
+- **Every AI result shows an "On-device / Cloud" badge with latency**, read from `response.inferenceSource`.
+- **The pipeline is designed for Nano's limits.** On-device is single-turn with about 9k tokens of context, so tailoring is split into many small single-purpose prompts (score one record, rewrite one record, verify one bullet). Each fits on-device and stays fast in the cloud.
+- **Private mode** switches every call to `ONLY_ON_DEVICE`; calls fail rather than reach the cloud.
+
+| Task | Where it runs | Why |
+|---|---|---|
+| Extract JD skills, score records, write bullets, verify bullets, gap questions, Vault import, careers-page scan | **On-device first**, cloud fallback | Private by default, free, fast; cloud keeps it working on any machine |
+| Classify Gmail emails | **On-device only** (`ONLY_ON_DEVICE`), rule fallback | Email content must never leave the device |
+| Ask (function calling) | **Cloud only**, badged "Cloud" | Gemini Nano does not support tools; turned off in Private mode |
+
+## Honesty guarantees (in code, not just in the prompt)
+
+[`shared/src/honesty.ts`](shared/src/honesty.ts) (unit tested):
+- A skill is **evidenced** only if it appears in the record's stack or text (with aliases such as Postgres ↔ PostgreSQL and k8s ↔ Kubernetes).
+- **Ranking happens in code**: 55% model relevance and 45% evidenced skill coverage, so the model can't promote a record that lacks the skills.
+- **Employers, titles and dates are copied from records by code**; the model never writes them.
+- `verifyBullet` flags numbers, years and technologies not present in the source record, and employers that belong to a different record.
+- Vault import keeps only lines grounded in your pasted text (word overlap of at least 70%).
+- The page scan can only return **numbered links found on the page**, so it cannot invent a URL.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Chrome["Chrome (user's device)"]
+    SP["Side panel (React)"] -- "Prompt API" --> Nano["Gemini Nano"]
+    SP -- "gmail.readonly" --> Gmail[(Gmail API)]
+    SP -- "public feeds" --> ATS[(Greenhouse · Lever · Ashby · Workday)]
+  end
+  Web["Web dashboard (Hosting)"]
+  SP & Web -- "Auth · App Check" --> FS[(Firestore, per-user rules)]
+  SP & Web -- "AI Logic cloud fallback, function calling" --> Gemini["Gemini (cloud)"]
+  SP & Web --> RC["Remote Config: models, prompts, filters"]
+  CF["Cloud Function pollRadar (every 5 min)"] --> ATS
+  CF --> FS
+  CF -- "mail docs" --> TE["Trigger Email extension"] --> Inbox["User inbox"]
+```
+
+| Firebase product | Purpose |
+|---|---|
+| **AI Logic** (hybrid) | Every AI feature; on-device first, cloud fallback; function calling for Ask |
+| **App Check** | Protects AI Logic and Firestore. reCAPTCHA Enterprise on the web; debug provider in the extension (reCAPTCHA can't run on `chrome-extension://`) |
+| **Authentication** | Google sign-in: `chrome.identity` → `signInWithCredential` in MV3, popup on the web |
+| **Firestore** | Per-user data under `users/{uid}/…` with schema-validating, owner-only rules ([`firestore.rules`](firestore.rules)) |
+| **Remote Config** | Model names, prompt overrides, default radar filters (client template + server template used by the poller) |
+| **Cloud Functions** | `pollRadar` (every 5 min) and `onCompanyAdded` (instant baseline) in [`functions/src/index.ts`](functions/src/index.ts) |
+| **Hosting** | The web dashboard and email deep links (`/open?job=…`, handed to the extension when installed) |
+| **Trigger Email** | New-job alert emails from the `mail` collection |
+
+**Repo layout**
+- `shared/`: pure TypeScript used by both the app and Cloud Functions (ATS adapters, poll planning, honesty checks, email rules, metrics), plus tests on saved real feed JSON.
+- `app/`: one React + Vite codebase built twice, `--mode extension` (MV3 side panel) and `--mode web` (dashboard).
+- `functions/`: Cloud Functions, bundled with esbuild (includes `shared/`).
 
 ## Setup
 
-1. **Firebase project**: create one, add a **Web app**, enable **Google** sign-in (Authentication), create **Firestore** (production mode), and enable **AI Logic** (Gemini Developer API):
-   `npx -y firebase-tools@latest init ailogic`
-2. `cp app/.env.example app/.env.local` and fill in the web app config.
-3. `npm install`
-4. **App Check**: register the web app with **reCAPTCHA Enterprise** (dashboard). For the extension and local dev, open DevTools after first load, copy the printed *App Check debug token*, and register it under *App Check → Apps → Manage debug tokens*. Optionally pin it in `VITE_APPCHECK_DEBUG_TOKEN`.
-5. **Extension OAuth**: `npm run build:ext`, load `app/dist-ext` at `chrome://extensions` (Developer mode → Load unpacked), copy the extension ID, then in Google Cloud console → Credentials create an **OAuth client ID** of type *Chrome Extension* with that ID. Put it in `VITE_EXTENSION_OAUTH_CLIENT_ID` and rebuild.
-6. **On-device AI**: Chrome 139+, enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, restart, then click *Download Gemini Nano* in the app's Settings tab.
+Requirements: Node 20+, Chrome 139+ (for on-device AI), a Firebase project on the **Blaze** plan (needed for scheduled functions and Trigger Email).
 
-### Run
-- Web dashboard: `npm -w app run dev` → http://localhost:5173
-- Extension: `npm run build:ext` → reload in `chrome://extensions`
-- Deploy: `npx firebase-tools deploy --only hosting,firestore:rules,remoteconfig`
+1. **Firebase project.** Add a **Web app**, enable **Authentication → Google**, create **Firestore**, then provision AI Logic:
+   ```bash
+   npx -y firebase-tools@latest login
+   npx -y firebase-tools@latest use --add          # pick your project
+   npx -y firebase-tools@latest init ailogic       # enables the Gemini Developer API
+   ```
+2. **Config.** `cp app/.env.example app/.env.local` and fill in the web app config (this file is gitignored).
+3. **Install and test:** `npm install && npm --prefix functions install && npm test`
+4. **App Check.**
+   - Web: register the app with **reCAPTCHA Enterprise** and set `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`.
+   - Extension and local dev: run once, copy the *App Check debug token* printed in DevTools, and register it under *App Check → Apps → Manage debug tokens*. Optionally pin it in `VITE_APPCHECK_DEBUG_TOKEN`.
+   - Then enforce App Check for AI Logic and Firestore.
+5. **Extension OAuth.**
+   - Run `npm run build:ext`, open `chrome://extensions` → Developer mode → **Load unpacked** → `app/dist-ext`, and copy the extension ID.
+   - In Google Cloud console → APIs & Services, enable the **Gmail API**.
+   - Create an **OAuth client ID** of type *Chrome Extension* with that ID. Add your Google account as a test user on the consent screen (`gmail.readonly` is a restricted scope).
+   - Set `VITE_EXTENSION_OAUTH_CLIENT_ID` and `VITE_EXTENSION_ID`, then rebuild.
+6. **Trigger Email.**
+   ```bash
+   npx firebase-tools ext:install firebase/firestore-send-email
+   ```
+   Use `mail` as the collection and give it your SMTP connection (for example, a Gmail app password). It is added to `firebase.json` / `extensions/`.
+7. **Deploy.**
+   ```bash
+   echo "DASHBOARD_URL=https://<project>.web.app" > functions/.env   # used in email links (gitignored)
+   npx firebase-tools deploy --only hosting,functions,firestore,remoteconfig
+   ```
+8. **On-device AI.** Enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, restart Chrome, then open **Settings → Download Gemini Nano** in Earlybird.
+
+## Try it in two minutes
+
+1. Sign in, open **Settings → Load demo data**. This adds a fictional candidate's Vault, a tracker history and three real public boards (Waymo, Palantir, OpenAI).
+2. **Radar**: switch to *All open matches*, click **Apply ↗** on a role, then *Yes, mark Applied*, and check the Tracker.
+3. **Resume**: pick a radar job, click **Tailor resume**, and watch each step's On-device / Cloud badge. Hover bullets to see their source line, fix any flagged ones, answer a gap question, then **Export PDF**.
+4. **Insights** shows the funnel, response rate and speed-to-apply. **Ask** with "Which roles fit me best right now?"
+5. Extension only: **Tracker → Connect Gmail** to classify application emails on-device.
+
+## Development
+
+```bash
+npm test                     # shared logic: adapters, poll planning, honesty, email, metrics
+npm -w app run dev           # dashboard at http://localhost:5173
+npm run build:ext            # extension in app/dist-ext (reload in chrome://extensions)
+npm --prefix functions run build
+```
 
 ## License
-Apache 2.0
+
+[Apache 2.0](LICENSE)

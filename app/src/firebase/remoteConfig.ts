@@ -14,7 +14,7 @@ export const RC_DEFAULTS = {
   prompts: "{}",
   // Default radar filters for new users (comma separated).
   default_title_keywords: "engineer,developer",
-  default_locations: "remote",
+  default_locations: "",
 } as const;
 
 export type RcKey = keyof typeof RC_DEFAULTS;
