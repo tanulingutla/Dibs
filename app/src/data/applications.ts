@@ -1,0 +1,95 @@
+import { useEffect, useState } from "react";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  orderBy,
+  query,
+  runTransaction,
+  setDoc,
+  updateDoc,
+} from "firebase/firestore";
+import {
+  createApplication,
+  transition,
+  type Application,
+  type ChangeSource,
+  type NewApplication,
+  type Status,
+} from "@earlybird/shared";
+import { getFirebase } from "../firebase/app";
+import { auth } from "../firebase/auth";
+
+function uid(): string {
+  const u = auth().currentUser;
+  if (!u) throw new Error("Not signed in");
+  return u.uid;
+}
+
+function appsCol(userId = uid()) {
+  return collection(getFirebase().db, "users", userId, "applications");
+}
+
+export async function addApplication(input: NewApplication): Promise<string> {
+  const ref = doc(appsCol());
+  const app = createApplication(input, Date.now(), ref.id);
+  const { id: _id, ...data } = app;
+  await setDoc(ref, data);
+  return ref.id;
+}
+
+/** Status change inside a transaction so manual edits and Gmail sync can't clobber each other. */
+export async function setStatus(id: string, to: Status, by: ChangeSource = "user", note?: string): Promise<void> {
+  const { db } = getFirebase();
+  const ref = doc(appsCol(), id);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error("Application not found");
+    const current = { id, ...(snap.data() as Omit<Application, "id">) };
+    const next = transition(current, to, by, Date.now(), note);
+    if (next === current) return;
+    const { id: _id, ...data } = next;
+    tx.set(ref, data);
+  });
+}
+
+export type EditableFields = Partial<Pick<Application, "company" | "title" | "url" | "location" | "notes" | "appliedAt">>;
+
+export async function updateApplication(id: string, fields: EditableFields): Promise<void> {
+  await updateDoc(doc(appsCol(), id), { ...fields, updatedAt: Date.now() });
+}
+
+export async function deleteApplication(id: string): Promise<void> {
+  await deleteDoc(doc(appsCol(), id));
+}
+
+export interface LiveList<T> {
+  items: T[];
+  loading: boolean;
+  error: Error | null;
+}
+
+/** Live list of the signed-in user's applications, newest activity first. */
+export function useApplications(): LiveList<Application> {
+  const [state, setState] = useState<LiveList<Application>>({ items: [], loading: true, error: null });
+  useEffect(() => {
+    let unsub = () => {};
+    try {
+      unsub = onSnapshot(
+        query(appsCol(), orderBy("updatedAt", "desc")),
+        (snap) =>
+          setState({
+            items: snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Application, "id">) })),
+            loading: false,
+            error: null,
+          }),
+        (error) => setState((s) => ({ ...s, loading: false, error })),
+      );
+    } catch (e) {
+      setState({ items: [], loading: false, error: e as Error });
+    }
+    return () => unsub();
+  }, []);
+  return state;
+}

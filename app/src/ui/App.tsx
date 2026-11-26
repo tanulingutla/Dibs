@@ -6,8 +6,15 @@ import { usePrivateMode } from "../ai/privacy";
 import { ErrorNote, Spinner } from "./common";
 import { JdQuickRead } from "./JdQuickRead";
 import { Settings } from "./Settings";
+import { Tracker } from "./Tracker";
 
-type Tab = "home" | "settings";
+type Tab = "tracker" | "ai" | "settings";
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "tracker", label: "Tracker" },
+  { id: "ai", label: "Read a JD" },
+  { id: "settings", label: "Settings" },
+];
 
 export function App() {
   if (missingConfig.length) return <SetupNeeded />;
@@ -66,7 +73,7 @@ function SignIn() {
 }
 
 function Shell({ user }: { user: User }) {
-  const [tab, setTab] = useState<Tab>("home");
+  const [tab, setTab] = useState<Tab>("tracker");
   const [privateMode] = usePrivateMode();
   return (
     <div className={`shell ${IS_EXTENSION ? "shell--panel" : "shell--web"}`}>
@@ -86,13 +93,17 @@ function Shell({ user }: { user: User }) {
         </button>
       </header>
       <nav className="tabs" role="tablist">
-        {(["home", "settings"] as Tab[]).map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} className="tab" onClick={() => setTab(t)}>
-            {t === "home" ? "Home" : "Settings"}
+        {TABS.map((t) => (
+          <button key={t.id} role="tab" aria-selected={tab === t.id} className="tab" onClick={() => setTab(t.id)}>
+            {t.label}
           </button>
         ))}
       </nav>
-      <main className="content">{tab === "home" ? <JdQuickRead /> : <Settings />}</main>
+      <main className="content">
+        {tab === "tracker" && <Tracker />}
+        {tab === "ai" && <JdQuickRead />}
+        {tab === "settings" && <Settings />}
+      </main>
     </div>
   );
 }
