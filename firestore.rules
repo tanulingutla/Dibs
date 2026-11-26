@@ -24,9 +24,53 @@ service cloud.firestore {
         && d.history is list && d.history.size() <= 200;
     }
 
-    // Profile: email, display name, radar filters. Only the owner.
+    function validAts(a) {
+      return a == null || (a is map && a.kind in ['greenhouse', 'lever', 'ashby', 'workday', 'custom'] && str(a.token, 2048));
+    }
+
+    function validCompany(d) {
+      return d.keys().hasOnly(['name', 'careersUrl', 'ats', 'status', 'seenIds', 'jobCount', 'lastPolledAt',
+                               'lastError', 'addedAt', 'lastScan'])
+        && str(d.name, 200) && str(d.careersUrl, 2048) && d.careersUrl.matches('https?://.+')
+        && validAts(d.ats)
+        && d.status in ['pending', 'ok', 'custom', 'error']
+        && (d.seenIds == null || (d.seenIds is list && d.seenIds.size() <= 5000))
+        && d.jobCount is number && nullableNum(d.lastPolledAt)
+        && (d.lastError == null || str(d.lastError, 1000))
+        && d.addedAt is number;
+    }
+
+    function validJob(d) {
+      return str(d.title, 500) && str(d.company, 200) && str(d.companyId, 200)
+        && str(d.url, 2048) && d.url.matches('https?://.+')
+        && str(d.applyUrl, 2048) && d.applyUrl.matches('https?://.+')
+        && str(d.location, 500) && str(d.description, 13000)
+        && d.source in ['feed', 'ai-scan']
+        && d.isNew is bool && d.dismissed is bool
+        && nullableNum(d.postedAt) && d.firstSeenAt is number;
+    }
+
+    function validProfile(d) {
+      return (!('filters' in d) || (d.filters.titleKeywords is list && d.filters.titleKeywords.size() <= 50
+                                    && d.filters.excludeKeywords is list && d.filters.excludeKeywords.size() <= 50
+                                    && d.filters.locations is list && d.filters.locations.size() <= 50))
+        && (!('notifyEmail' in d) || str(d.notifyEmail, 320));
+    }
+
+    // Profile: email, display name, radar filters, resume header. Only the owner.
     match /users/{uid} {
-      allow read, write: if isOwner(uid);
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validProfile(request.resource.data);
+
+      match /companies/{companyId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validCompany(request.resource.data);
+      }
+
+      match /jobs/{jobId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validJob(request.resource.data);
+      }
 
       match /applications/{appId} {
         allow read, delete: if isOwner(uid);

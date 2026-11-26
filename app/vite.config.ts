@@ -15,6 +15,11 @@ function extensionManifest(env: Record<string, string>): Plugin {
       if (env.VITE_EXTENSION_OAUTH_CLIENT_ID) manifest.oauth2.client_id = env.VITE_EXTENSION_OAUTH_CLIENT_ID;
       else console.warn("\n[manifest] VITE_EXTENSION_OAUTH_CLIENT_ID is empty: Google sign-in in the extension will fail.\n");
       if (env.VITE_EXTENSION_KEY) manifest.key = env.VITE_EXTENSION_KEY;
+      // Let the hosted dashboard hand deep links (from new-job emails) to the extension.
+      if (env.VITE_DASHBOARD_URL) {
+        const origin = new URL(env.VITE_DASHBOARD_URL).origin;
+        manifest.externally_connectable.matches = [...new Set([...manifest.externally_connectable.matches, `${origin}/*`])];
+      }
       this.emitFile({ type: "asset", fileName: "manifest.json", source: JSON.stringify(manifest, null, 2) });
       for (const size of [16, 48, 128]) {
         this.emitFile({

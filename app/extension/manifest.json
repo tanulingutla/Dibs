@@ -5,11 +5,28 @@
   "version": "0.1.0",
   "description": "Catch new jobs within minutes, apply with an honest tailored resume, and track everything. Hybrid on-device AI.",
   "minimum_chrome_version": "139",
-  "action": { "default_title": "Open Earlybird" },
-  "side_panel": { "default_path": "sidepanel.html" },
-  "background": { "service_worker": "background.js", "type": "module" },
-  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
-  "permissions": ["sidePanel", "identity", "storage", "tabs"],
+  "action": {
+    "default_title": "Open Earlybird"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "sidePanel",
+    "identity",
+    "storage",
+    "tabs",
+    "scripting"
+  ],
   "host_permissions": [
     "https://boards-api.greenhouse.io/*",
     "https://api.lever.co/*",
@@ -17,9 +34,20 @@
     "https://*.myworkdayjobs.com/*",
     "https://gmail.googleapis.com/*"
   ],
-  "optional_host_permissions": ["https://*/*"],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
   "oauth2": {
     "client_id": "SET_VITE_EXTENSION_OAUTH_CLIENT_ID",
-    "scopes": ["openid", "email", "profile"]
+    "scopes": [
+      "openid",
+      "email",
+      "profile"
+    ]
+  },
+  "externally_connectable": {
+    "matches": [
+      "http://localhost:5173/*"
+    ]
   }
 }

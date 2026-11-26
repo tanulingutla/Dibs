@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import {
   collection,
   deleteDoc,
+  getDocs,
+  limit,
+  where,
   doc,
   onSnapshot,
   orderBy,
@@ -52,6 +55,47 @@ export async function setStatus(id: string, to: Status, by: ChangeSource = "user
     const { id: _id, ...data } = next;
     tx.set(ref, data);
   });
+}
+
+/** The tracker card for a radar job, if one exists. */
+export async function findByJobId(jobId: string): Promise<Application | null> {
+  const snap = await getDocs(query(appsCol(), where("jobId", "==", jobId), limit(1)));
+  const d = snap.docs[0];
+  return d ? { id: d.id, ...(d.data() as Omit<Application, "id">) } : null;
+}
+
+export interface JobLike {
+  id: string;
+  company: string;
+  title: string;
+  url: string;
+  applyUrl: string;
+  location: string;
+  postedAt: number | null;
+}
+
+/**
+ * Create (or reuse) the tracker card for a radar job. With status "applied" this records an
+ * "Apply button" status change, which powers the applied-within-X-minutes-of-posting stat.
+ */
+export async function trackJob(job: JobLike, status: "found" | "applied"): Promise<string> {
+  const existing = await findByJobId(job.id);
+  if (existing) {
+    if (status === "applied") await setStatus(existing.id, "applied", "apply");
+    return existing.id;
+  }
+  const id = await addApplication({
+    company: job.company,
+    title: job.title,
+    url: job.applyUrl || job.url,
+    location: job.location,
+    status: "found",
+    source: "radar",
+    jobId: job.id,
+    postedAt: job.postedAt,
+  });
+  if (status === "applied") await setStatus(id, "applied", "apply");
+  return id;
 }
 
 export type EditableFields = Partial<Pick<Application, "company" | "title" | "url" | "location" | "notes" | "appliedAt">>;
