@@ -7,6 +7,7 @@ import { Card, ErrorNote, Spinner, Toggle } from "./common";
 import { ImportCard } from "./Vault";
 import { GitHubImport } from "./GitHubImport";
 import { useNav } from "./nav";
+import { auth } from "../firebase/auth";
 
 type FullProfile = UserProfile & { notify: boolean; notifyEmail: string };
 
@@ -167,16 +168,7 @@ export function Profile() {
           <div className="field">
             <span>Email alerts</span>
             <Toggle checked={p.notify} onChange={(v) => setP({ ...p, notify: v })} label="Email me new matching jobs" />
-            {p.notify && (
-              <input
-                className="input"
-                type="email"
-                value={p.notifyEmail}
-                onChange={(e) => setP({ ...p, notifyEmail: e.target.value })}
-                aria-label="Alert email"
-                style={{ maxWidth: 320 }}
-              />
-            )}
+            {p.notify && <span className="small muted">Sent to {auth().currentUser?.email ?? "your sign-in email"}. Every email has a one-click unsubscribe link.</span>}
           </div>
           <div className="row">
             <button className="btn btn--primary btn--sm" onClick={save} disabled={busy || !roleList.length}>

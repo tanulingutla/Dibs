@@ -102,7 +102,7 @@ export async function loadRadarSettings(): Promise<RadarSettings> {
 }
 
 export async function saveRadarSettings(s: RadarSettings): Promise<void> {
-  await setDoc(doc(db(), "users", uid()), { filters: s.filters, notify: s.notify, notifyEmail: s.notifyEmail }, { merge: true });
+  await setDoc(doc(db(), "users", uid()), { filters: s.filters, notify: s.notify, notifyEmail: auth().currentUser?.email ?? "" }, { merge: true });
 }
 
 // ---------------- adding companies ----------------
@@ -291,6 +291,42 @@ export async function dismissJob(id: string, reason: JobDoc["dismissReason"] = n
 export async function getJob(id: string): Promise<Job | null> {
   const snap = await getDoc(doc(jobsCol(), id));
   return snap.exists() ? ({ id: snap.id, ...(snap.data() as JobDoc) } as Job) : null;
+}
+
+// ---------------- shared feed status ----------------
+
+export interface FeedStatus {
+  lastPolledAt: number | null;
+  lastError: string | null;
+  jobCount: number;
+}
+
+/** Status of the shared feeds behind the user's companies (one board can be followed by many users). */
+export function useFeedStatus(companies: Company[]): Record<string, FeedStatus> {
+  const [status, setStatus] = useState<Record<string, FeedStatus>>({});
+  const ids = [...new Set(companies.map((c) => (c as Company & { feedId?: string }).feedId).filter(Boolean) as string[])].sort().join(",");
+  useEffect(() => {
+    if (!ids) return;
+    let alive = true;
+    const load = async () => {
+      const out: Record<string, FeedStatus> = {};
+      await Promise.all(
+        ids.split(",").map(async (id) => {
+          const s = await getDoc(doc(db(), "feeds", id)).catch(() => null);
+          const d = s?.data();
+          if (d) out[id] = { lastPolledAt: d.lastPolledAt ?? null, lastError: d.lastError ?? null, jobCount: d.jobCount ?? 0 };
+        }),
+      );
+      if (alive) setStatus(out);
+    };
+    void load();
+    const t = setInterval(load, 60_000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [ids]);
+  return status;
 }
 
 // ---------------- adding companies by name ----------------

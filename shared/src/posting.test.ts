@@ -206,3 +206,38 @@ describe("deslop", () => {
     expect(SLOP_WORDS.test(b)).toBe(false);
   });
 });
+
+import { backoffMinutes, diffFeed, isGone } from "./feedstate";
+import { buildNewJobsEmail as buildEmail } from "./radar";
+
+describe("shared feed poller decisions", () => {
+  const j = (id: string) => ({ externalId: id });
+  it("first look is a baseline: nothing is new, everything is remembered", () => {
+    const d = diffFeed(null, [j("a"), j("b")], ["link1"]);
+    expect(d.fresh).toEqual([]);
+    expect(d.nextSeen).toEqual(["a", "b", "link1"]);
+  });
+  it("only unseen postings are new; history is kept and capped", () => {
+    const d = diffFeed(["a", "old"], [j("a"), j("c")], [], 3);
+    expect(d.fresh.map((x) => x.externalId)).toEqual(["c"]);
+    expect(d.nextSeen).toEqual(["a", "c", "old"]);
+    expect(diffFeed(["a", "b", "c"], [j("d")], [], 2).nextSeen).toEqual(["d", "a"]);
+  });
+  it("a posting that disappears and comes back is not re-alerted", () => {
+    const after = diffFeed(["a", "b"], [j("a")]).nextSeen; // b temporarily missing (partial feed)
+    expect(diffFeed(after, [j("a"), j("b")]).fresh).toEqual([]);
+  });
+  it("backs off on errors and retires dead boards", () => {
+    expect([1, 2, 3, 4, 5, 6, 9].map(backoffMinutes)).toEqual([2, 4, 8, 16, 32, 60, 60]);
+    expect(isGone(404, 2)).toBe(false);
+    expect(isGone(404, 3)).toBe(true);
+    expect(isGone(500, 9)).toBe(false);
+  });
+  it("alert emails carry an unsubscribe link and point to the rest", () => {
+    const job = { title: "SWE", company: "Acme", location: "", applyUrl: "https://x.co/a", url: "https://x.co", postedAt: null, postedAtPrecision: "unknown" } as never;
+    const m = buildEmail("a@b.co", [{ id: "j1", job }], 0, "https://app.example", {}, { unsubscribeUrl: "https://app.example/api/unsubscribe?u=1&t=x", more: 4 });
+    expect(m.message.text).toContain("Unsubscribe from job alerts: https://app.example/api/unsubscribe?u=1&t=x");
+    expect(m.message.html).toContain(">Unsubscribe</a>");
+    expect(m.message.html).toContain("4 more matching jobs");
+  });
+});

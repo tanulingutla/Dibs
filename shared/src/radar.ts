@@ -130,6 +130,7 @@ export function buildNewJobsEmail(
   dashboardUrl: string,
   /** Per job id: which of the user's projects fit and what's missing (from quickFit). */
   fits: Record<string, QuickFit> = {},
+  opts: { unsubscribeUrl?: string; more?: number } = {},
 ): MailDoc {
   const sorted = [...jobs].sort((a, b) => (b.job.postedAt ?? 0) - (a.job.postedAt ?? 0));
   const first = sorted[0].job;
@@ -151,8 +152,10 @@ export function buildNewJobsEmail(
       `  Open in Earlybird: ${deepLink(id)}`,
       "",
     ]),
+    ...(opts.more ? [`${opts.more} more on your radar: ${base}/?tab=radar`, ""] : []),
     "Links go to the company's own careers site or applicant tracking system only.",
-    `Change filters or turn off alerts: ${base}/?tab=radar`,
+    `Change what you're alerted about: ${base}/?tab=profile`,
+    ...(opts.unsubscribeUrl ? [`Unsubscribe from job alerts: ${opts.unsubscribeUrl}`] : []),
   ].join("\n");
 
   const rows = sorted
@@ -175,7 +178,9 @@ export function buildNewJobsEmail(
     <tr><td style="font-size:20px;font-weight:700;padding:6px 0 4px">${sorted.length} new job${sorted.length === 1 ? "" : "s"} for you</td></tr>
     ${rows}
     <tr><td style="color:#888;font-size:12px;padding-top:14px">Apply links go to the company's own careers site / applicant tracking system only.
-    <a href="${esc(base)}/?tab=radar" style="color:#888">Change filters or alerts</a>.</td></tr>
+    <a href="${esc(base)}/?tab=profile" style="color:#888">Change what you're alerted about</a>${
+      opts.unsubscribeUrl ? ` · <a href="${esc(opts.unsubscribeUrl)}" style="color:#888">Unsubscribe</a>` : ""
+    }.</td></tr>${opts.more ? `<tr><td style="padding-top:8px"><a href="${esc(base)}/?tab=radar" style="color:#d9622b;font-weight:600">${opts.more} more matching jobs on your radar</a></td></tr>` : ""}
   </table></body></html>`;
 
   return { to, message: { subject, text, html } };

@@ -10,3 +10,4 @@ export * from "./fit";
 export * from "./skills";
 export * from "./posting";
 export * from "./style";
+export * from "./feedstate";

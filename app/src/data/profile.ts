@@ -40,7 +40,8 @@ export async function saveProfile(p: UserProfile & { notify: boolean; notifyEmai
     excludeTitles: clean((p.excludeTitles ?? []).map((t) => t.toLowerCase())),
   };
   const filters = filtersFor(profile);
-  await setDoc(userDoc(), { profile, filters, notify: p.notify, notifyEmail: p.notifyEmail.trim() }, { merge: true });
+  // Alerts always go to the account's verified address (enforced by rules and the server).
+  await setDoc(userDoc(), { profile, filters, notify: p.notify, notifyEmail: auth().currentUser?.email ?? "" }, { merge: true });
 }
 
 export function filtersFor(profile: UserProfile): RadarFilters {

@@ -1,7 +1,7 @@
 // "auth-sdk" is aliased in vite.config.ts: firebase/auth for the web dashboard,
 // firebase/auth/web-extension for the MV3 extension. "#google-sign-in" picks the
 // matching sign-in flow (popup on web, chrome.identity in the extension).
-import { getAuth, onAuthStateChanged, signOut as fbSignOut, type User } from "auth-sdk";
+import { deleteUser, getAuth, onAuthStateChanged, signOut as fbSignOut, type User } from "auth-sdk";
 import { googleSignIn } from "#google-sign-in";
 import { doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { getFirebase } from "./app";
@@ -38,4 +38,20 @@ export async function signOut() {
     }
   }
   await fbSignOut(auth());
+}
+
+/**
+ * Delete the account. A Cloud Function then deletes everything stored for it. Firebase requires a recent
+ * sign-in for this, so if it's been a while we sign in again and retry once.
+ */
+export async function deleteAccount(): Promise<void> {
+  const user = auth().currentUser;
+  if (!user) throw new Error("Not signed in");
+  try {
+    await deleteUser(user);
+  } catch (e) {
+    if ((e as { code?: string }).code !== "auth/requires-recent-login") throw e;
+    await googleSignIn(auth());
+    await deleteUser(auth().currentUser!);
+  }
 }

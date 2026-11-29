@@ -23,4 +23,5 @@ export class GoogleAuthProvider {
 export const signInWithCredential = async () => ({ user });
 export const signInWithPopup = async () => ({ user });
 export const signOut = async () => {};
+export const deleteUser = async () => {};
 export const googleSignIn = async () => {};

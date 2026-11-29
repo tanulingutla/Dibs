@@ -78,6 +78,17 @@ getGenerativeModel(getAI(app, { backend: new GoogleAIBackend(), useLimitedUseApp
 
 Cards and emails explain the score: strong areas (with the project that proves each), close matches, what you're lacking, what needs proof, and which projects to put on your resume.
 
+## Backend for many users
+
+[`functions/src`](functions/src) is built so cost and work grow with **job boards and new postings**, not with users × companies:
+
+- **Shared feeds.** Each job board or careers page is one `feeds/{id}` document, however many users follow it. Every 2 minutes the poller reads only the feeds that are due (oldest first, capped per run), fetches each once (with ETags, so unchanged boards cost a 304), and diffs it against that board's seen postings.
+- **Fan-out only on news.** Followers are looked up (collection-group query on `companies.feedId`) only when a board has a genuinely new posting. AI reads that posting once for everyone.
+- **One run at a time.** A Firestore lease lock prevents overlapping runs, so nobody gets duplicate emails. Broken boards back off (2 → 60 min); boards that 404 three times are checked daily.
+- **One email per user per run**, sorted by fit, capped at 15 jobs with a link to the rest; sent only to the account's **Google-verified** address (rules and server both enforce it), with a **one-click unsubscribe** link and `List-Unsubscribe` header.
+- **Limits and hygiene.** Up to 150 companies per account; a daily job deletes old mail-queue docs, stale AI cache and feeds nobody follows; deleting an account deletes all of its data.
+- **New follows** are linked to their shared feed by `onCompanyAdded`, which also stores that user's current matching roles right away (no email for those).
+
 ## Honesty guarantees (in code, not just in the prompt)
 
 [`shared/src/honesty.ts`](shared/src/honesty.ts) (unit tested):

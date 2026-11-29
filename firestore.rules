@@ -30,7 +30,7 @@ service cloud.firestore {
 
     function validCompany(d) {
       return d.keys().hasOnly(['name', 'careersUrl', 'ats', 'status', 'seenIds', 'jobCount', 'lastPolledAt',
-                               'lastError', 'addedAt', 'lastScan'])
+                               'lastError', 'addedAt', 'lastScan', 'feedId'])
         && str(d.name, 200) && str(d.careersUrl, 2048) && d.careersUrl.matches('https?://.+')
         && validAts(d.ats)
         && d.status in ['pending', 'ok', 'custom', 'error']
@@ -67,7 +67,8 @@ service cloud.firestore {
       return (!('filters' in d) || (d.filters.titleKeywords is list && d.filters.titleKeywords.size() <= 50
                                     && d.filters.excludeKeywords is list && d.filters.excludeKeywords.size() <= 50
                                     && d.filters.locations is list && d.filters.locations.size() <= 50))
-        && (!('notifyEmail' in d) || str(d.notifyEmail, 320))
+        // Alerts only go to the account's own (Google-verified) address; the server ignores anything else.
+        && (!('notifyEmail' in d) || d.notifyEmail == '' || d.notifyEmail == request.auth.token.email)
         && (!('profile' in d) || validUserProfile(d.profile));
     }
 
@@ -127,6 +128,12 @@ service cloud.firestore {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid) && validApplication(request.resource.data);
       }
+    }
+
+    // Shared job-board feeds: public job data, readable by any signed-in user (status shown on the radar).
+    // Written only by Cloud Functions; the per-feed "seen" state lives in a server-only subcollection.
+    match /feeds/{feedId} {
+      allow read: if signedIn();
     }
 
     // Everything not matched above is denied, including the Trigger Email "mail" queue

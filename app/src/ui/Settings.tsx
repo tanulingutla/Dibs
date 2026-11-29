@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { deleteAccount } from "../firebase/auth";
 import { downloadOnDeviceModel, onDeviceAvailability, type DeviceAvailability } from "../ai/hybrid";
 import { usePrivateMode } from "../ai/privacy";
 import { rcString } from "../firebase/remoteConfig";
@@ -87,7 +88,7 @@ export function Settings() {
 function DataCard() {
   const companies = useCompanies();
   const { go } = useNav();
-  const [busy, setBusy] = useState<"demo" | "delete" | null>(null);
+  const [busy, setBusy] = useState<"demo" | "delete" | "account" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
 
@@ -136,6 +137,24 @@ function DataCard() {
         >
           {busy === "delete" && <Spinner label="Deleting" />}
           Delete all my data
+        </button>
+        <button
+          className="btn btn--ghost btn--sm btn--danger"
+          disabled={!!busy}
+          onClick={async () => {
+            if (!confirm("Delete your Earlybird account and everything stored for it? Alerts stop immediately. This can't be undone.")) return;
+            setBusy("account");
+            setError(null);
+            try {
+              await deleteAccount();
+            } catch (e) {
+              setError(e);
+              setBusy(null);
+            }
+          }}
+        >
+          {busy === "account" && <Spinner label="Deleting account" />}
+          Delete my account
         </button>
       </div>
       {msg && (

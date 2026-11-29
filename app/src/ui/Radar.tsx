@@ -14,10 +14,12 @@ import {
   requestOrigins,
   saveRadarSettings,
   useCompanies,
+  useFeedStatus,
   useJobs,
   type AddResult,
   type CheckResult,
   type Company,
+  type FeedStatus,
   type Job,
   type RadarSettings,
 } from "../data/radar";
@@ -435,6 +437,7 @@ const ATS_LABEL: Record<string, string> = {
 };
 
 function Companies({ companies, loading, filters }: { companies: Company[]; loading: boolean; filters: RadarFilters | null }) {
+  const feeds = useFeedStatus(companies);
   const [baselining, setBaselining] = useState(false);
   const [open, setOpen] = useState(companies.length === 0);
   const [text, setText] = useState("");
@@ -596,7 +599,7 @@ function Companies({ companies, loading, filters }: { companies: Company[]; load
       {companies.length > 0 && (
         <ul className="company-list">
           {companies.map((c) => (
-            <CompanyRow key={c.id} c={c} filters={filters} />
+            <CompanyRow key={c.id} c={c} filters={filters} feed={feeds[(c as Company & { feedId?: string }).feedId ?? ""]} />
           ))}
         </ul>
       )}
@@ -619,7 +622,11 @@ function AddSummary({ results }: { results: AddResult[] }) {
   );
 }
 
-function CompanyRow({ c, filters }: { c: Company; filters: RadarFilters | null }) {
+function CompanyRow({ c, filters, feed }: { c: Company; filters: RadarFilters | null; feed?: FeedStatus }) {
+  // The shared feed is polled for everyone; prefer its status when it's newer than this follow's.
+  const polledAt = Math.max(feed?.lastPolledAt ?? 0, c.lastPolledAt ?? 0) || null;
+  const lastError = feed && (feed.lastPolledAt ?? 0) >= (c.lastPolledAt ?? 0) ? feed.lastError : c.lastError;
+  const jobCount = feed && (feed.lastPolledAt ?? 0) >= (c.lastPolledAt ?? 0) ? feed.jobCount : c.jobCount;
   const [scanning, setScanning] = useState(false);
   const [scanMeta, setScanMeta] = useState<(AiMeta & { found: number }) | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -653,8 +660,8 @@ function CompanyRow({ c, filters }: { c: Company; filters: RadarFilters | null }
           </span>
         </div>
         <div className="small muted">
-          {c.lastPolledAt ? `${c.jobCount} open roles · checked ${formatAgo(c.lastPolledAt, Date.now()).replace("posted ", "")}` : isCustom ? "Not scanned yet" : "Waiting for first check"}
-          {c.lastError && <span className="bad"> · {c.lastError}</span>}
+          {polledAt ? `${jobCount} open roles · checked ${formatAgo(polledAt, Date.now()).replace("posted ", "")}` : isCustom ? "Not scanned yet" : "Waiting for first check"}
+          {lastError && <span className="bad"> · {lastError}</span>}
         </div>
         {scanMeta && (
           <div className="small row row--tight">
@@ -746,10 +753,10 @@ function Filters({ settings, onSaved }: { settings: RadarSettings; onSaved: (s: 
               <span>Locations (any of)</span>
               <input className="input" value={locations} onChange={(e) => setLocations(e.target.value)} placeholder="remote, new york, sf" />
             </label>
-            <label className="field">
+            <div className="field">
               <span>Alert email</span>
-              <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            </label>
+              <span className="small">{email || "your sign-in email"}</span>
+            </div>
           </div>
           <Toggle checked={notify} onChange={setNotify} label="Email me new matches" />
           {error ? <ErrorNote error={error} /> : null}
