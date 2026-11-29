@@ -10,7 +10,8 @@ Early-career job seekers lose twice. Popular roles get flooded within a day, so 
 
 ## What it does
 
-- **Job Radar.** Paste any number of career URLs or import your open tabs. Earlybird detects each company's applicant tracking system (Greenhouse, Lever, Ashby, Workday, or an embedded board found in the careers page HTML) and reads its **official public feed**. A Cloud Function polls every 5 minutes and emails you new matches with the role, the minutes since posting, the official apply link and a deep link into the app. Sites with no feed get an AI page scan that can only choose links that actually exist on the page.
+- **Profile in two minutes.** Sign in with Google, set target roles, level, locations and skills, then upload a resume PDF or import GitHub repos. Both become structured Vault records.
+- **Job Radar.** Type company names (Earlybird finds the official job board) or paste any number of career URLs, or import your open tabs. Earlybird detects each company's applicant tracking system (Greenhouse, Lever, Ashby, Workday, or an embedded board found in the careers page HTML) and reads its **official public feed**. A Cloud Function polls every 2 minutes and emails you new matches with the role, the minutes since posting, the official apply link, a deep link into the app, and a job-fit summary: your match %, which of your projects to use, and the skills you are missing. Sites with no feed get an AI page scan that can only choose links that actually exist on the page.
 - **Honest resume tailoring.** Your Project Vault holds your real experience as structured records.
   - For each job, Earlybird extracts the JD skills, scores every record in its own AI call, and ranks the records in code.
   - It writes bullets from numbered source lines. Every bullet carries its `source_record_id`.
@@ -37,7 +38,7 @@ One hybrid wrapper powers every on-device-capable feature. It uses `getGenerativ
   - *Authentication:* `chrome.identity` → `signInWithCredential` in MV3.
   - *Firestore* with owner-only, schema-validating rules.
   - *Remote Config:* model names, prompt overrides, default filters; also read server-side by the poller.
-  - *Cloud Functions:* the 5-minute poller and the instant baseline on add.
+  - *Cloud Functions:* the 2-minute poller and the instant baseline on add.
   - *Hosting* and *Trigger Email*.
 
 ## How we built it
@@ -98,7 +99,7 @@ Chrome Web Store release with production App Check, more ATS adapters (SmartRecr
 *A credible, specific case for solving a real problem for a real audience?*
 
 - **Audience:** students and early-career engineers applying to dozens of companies, the group most affected by fast-filling postings and most tempted by resume inflation.
-- **Problem 1, timing.** Earlybird watches official feeds every 5 minutes and measures it: Insights reports the median minutes from posting to applying and how many applications were sent within 60 minutes.
+- **Problem 1, timing.** Earlybird watches official feeds every 2 minutes and measures it: Insights reports the median minutes from posting to applying and how many applications were sent within 60 minutes.
 - **Problem 2, trust.** Every bullet traces to a Vault record, invented metrics, technologies and employers are flagged and excluded, and gaps become honest questions. Candidates can defend every line in an interview.
 - **Problem 3, privacy and tracking overhead.** Applications update themselves from email, while email content never leaves the device.
 - **Cost and reach.** On-device inference is free and works offline for the per-record steps, and the cloud fallback keeps it working on machines without Nano.

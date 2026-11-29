@@ -49,7 +49,7 @@ function SignIn() {
       <h1>{APP_NAME}</h1>
       <p className="signin__pitch">Catch new jobs within minutes. Apply with an honest, tailored resume. Track every application.</p>
       <ul className="signin__points">
-        <li>Watches official job feeds every 5 minutes and emails you new matches</li>
+        <li>Watches official job feeds every 2 minutes and emails you new matches</li>
         <li>Resumes written only from your own records, with every claim checked</li>
         <li>AI runs on your device first (Gemini Nano); your emails never leave it</li>
       </ul>

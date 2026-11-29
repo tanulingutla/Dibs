@@ -12,13 +12,14 @@ Early-career applicants lose on two fronts:
 1. **Timing.** Popular roles get hundreds of applicants in the first day. People who apply in the first hours are far more likely to be seen, but nobody can refresh 40 career sites all day.
 2. **Trust.** "AI resume" tools pad resumes with skills, metrics and titles the candidate never had. Recruiters catch it, and candidates get burned in interviews.
 
-Earlybird watches companies' **official** job feeds every 5 minutes and emails you the moment a matching role appears. It writes resumes **only from facts you entered**, and every bullet is traceable and checked. It tracks every application, reading your inbox **on-device** so your email never reaches a server.
+Earlybird watches companies' **official** job feeds every 2 minutes and emails you the moment a matching role appears. It writes resumes **only from facts you entered**, and every bullet is traceable and checked. It tracks every application, reading your inbox **on-device** so your email never reaches a server.
 
 ## Features
 
 | | |
 |---|---|
-| **Job Radar** | Add any number of companies by pasting career URLs or importing open tabs. Earlybird detects the applicant tracking system (Greenhouse, Lever, Ashby, Workday; also embedded boards found in a careers page's HTML) and uses its public feed. Sites without a feed get an **AI page scan** that can only pick links that exist on the page. A Cloud Function polls every 5 minutes and emails new matches with minutes since posting, the official apply link and a deep link. |
+| **Profile & onboarding** | Sign in with Google, then tell Earlybird the roles you want, your level, locations and skills. Upload your **resume PDF** (read in the browser, never uploaded) or **import GitHub repos**; both become structured Vault records. The profile drives what the radar matches. |
+| **Job Radar** | Add any number of companies by **typing their names** (Earlybird finds the official Greenhouse, Ashby or Lever board, skipping abandoned ones) or pasting career URLs, or importing open tabs. Earlybird detects the applicant tracking system (Greenhouse, Lever, Ashby, Workday; also embedded boards found in a careers page's HTML) and uses its public feed. Sites without a feed get an **AI page scan** that can only pick links that exist on the page. A Cloud Function polls every 2 minutes and emails new matches with minutes since posting, the official apply link, a deep link, **your match %, the projects to use and the skills you are missing**. Radar cards show the same fit. |
 | **Honest resume tailoring** | The **Project Vault** stores your experience as structured records. For a job: JD skills are extracted, **each record is scored in its own call**, ranking happens **in code**, and bullets are written from numbered source lines. Every bullet carries `source_record_id`. A **verification pass** (deterministic checks plus an AI fact-check against the exact source line) flags any invented number, date, technology or employer. Flagged bullets are kept out of the PDF until you fix them. A **gap report** lists missing JD skills with questions ("Did your Telemetry dashboard project use PostgreSQL?"); answering yes adds the skill to that record as evidence. |
 | **Tracker** | Statuses Found → Applied → Assessment → Interview → Offer / Rejected, with full history. Clicking **Apply** from the radar opens the official page, then asks "Did you submit?" and marks the card Applied. |
 | **Gmail, on-device** | With `gmail.readonly` via `chrome.identity`, application emails are classified **only on device** (Gemini Nano with `ONLY_ON_DEVICE`, plus a rule fallback) as applied / rejection / interview / assessment / offer, and the matching card is updated. Automatic updates never move a card backwards. Only the status change is stored; neither subject nor body is saved. |
@@ -77,7 +78,7 @@ flowchart LR
   SP & Web -- "Auth · App Check" --> FS[(Firestore, per-user rules)]
   SP & Web -- "AI Logic cloud fallback, function calling" --> Gemini["Gemini (cloud)"]
   SP & Web --> RC["Remote Config: models, prompts, filters"]
-  CF["Cloud Function pollRadar (every 5 min)"] --> ATS
+  CF["Cloud Function pollRadar (every 2 min)"] --> ATS
   CF --> FS
   CF -- "mail docs" --> TE["Trigger Email extension"] --> Inbox["User inbox"]
 ```
@@ -89,7 +90,7 @@ flowchart LR
 | **Authentication** | Google sign-in: `chrome.identity` → `signInWithCredential` in MV3, popup on the web |
 | **Firestore** | Per-user data under `users/{uid}/…` with schema-validating, owner-only rules ([`firestore.rules`](firestore.rules)) |
 | **Remote Config** | Model names, prompt overrides, default radar filters (client template + server template used by the poller) |
-| **Cloud Functions** | `pollRadar` (every 5 min) and `onCompanyAdded` (instant baseline) in [`functions/src/index.ts`](functions/src/index.ts) |
+| **Cloud Functions** | `pollRadar` (every 2 min) and `onCompanyAdded` (instant baseline) in [`functions/src/index.ts`](functions/src/index.ts) |
 | **Hosting** | The web dashboard and email deep links (`/open?job=…`, handed to the extension when installed) |
 | **Trigger Email** | New-job alert emails from the `mail` collection |
 

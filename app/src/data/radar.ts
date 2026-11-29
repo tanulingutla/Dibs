@@ -271,7 +271,7 @@ export async function checkNow(companies: Company[], filters: RadarFilters, opts
       } catch (e) {
         const msg = (e as Error).message;
         // On the web, Workday blocks CORS; the 5-minute server poller still covers it.
-        const friendly = !IS_EXTENSION && c.ats?.kind === "workday" ? "Checked by the server every 5 min (Workday blocks browser requests)" : msg;
+        const friendly = !IS_EXTENSION && c.ats?.kind === "workday" ? "Checked by the server every 2 min (Workday blocks browser requests)" : msg;
         out.push({ company: c.name, newCount: 0, stored: 0, error: friendly });
         if (IS_EXTENSION || c.ats?.kind !== "workday") await updateDoc(doc(companiesCol(), c.id), { lastError: msg, lastPolledAt: Date.now() });
       }

@@ -102,7 +102,7 @@ export function Radar() {
       >
         <p className="muted small">
           {companies.items.length
-            ? `Watching ${companies.items.length} compan${companies.items.length === 1 ? "y" : "ies"} via their official job feeds. The server checks every 5 minutes and emails you new matches.${lastPolled ? ` Last check ${formatAgo(lastPolled, Date.now()).replace("posted ", "")}.` : ""}`
+            ? `Watching ${companies.items.length} compan${companies.items.length === 1 ? "y" : "ies"} via their official job feeds. The server checks every 2 minutes and emails you new matches.${lastPolled ? ` Last check ${formatAgo(lastPolled, Date.now()).replace("posted ", "")}.` : ""}`
             : "Add the companies you want to work at. Earlybird watches their official job feeds and alerts you within minutes of a new posting."}
         </p>
         {checkResults && <CheckSummary results={checkResults} onClose={() => setCheckResults(null)} />}
