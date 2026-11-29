@@ -4,7 +4,7 @@ import type { AiResult } from "../ai/hybrid";
 import { AiBadge } from "./AiBadge";
 import { Card, ErrorNote, Spinner } from "./common";
 
-const SAMPLE = `Software Engineer, Backend — Acme Robotics (San Francisco or Remote US)
+const SAMPLE = `Software Engineer, Backend at Acme Robotics (San Francisco or Remote US)
 You will build services in Go and TypeScript on Kubernetes, own PostgreSQL schemas, and ship features end to end.
 Requirements: 3+ years backend experience, Go or TypeScript, PostgreSQL, REST/gRPC APIs, CI/CD.
 Nice to have: Kafka, Terraform, experience with robotics telemetry.`;

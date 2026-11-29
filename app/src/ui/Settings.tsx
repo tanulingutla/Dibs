@@ -62,7 +62,8 @@ export function Settings() {
           </tbody>
         </table>
         <p className="muted small">
-          Cloud models via Remote Config: {rcString("cloud_model")} (hybrid fallback), {rcString("chat_model")} (Ask).
+          Cloud models (set in Remote Config): {rcString("cloud_model")} for quick extraction, {rcString("cloud_model_quality")} for writing and fact checks,{" "}
+          {rcString("chat_model")} for Ask.
         </p>
       </Card>
 

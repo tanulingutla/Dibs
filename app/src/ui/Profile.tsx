@@ -108,7 +108,7 @@ export function Profile() {
             <span className="small muted">
               A job matches when its title contains any of these or a common synonym
               {roleFamiliesFor(roleList).length > 0 && (
-                <> (also matching {expandRoles(roleList).filter((r) => !roleList.map((x) => x.toLowerCase()).includes(r)).slice(0, 6).join(", ")}…)</>
+                <> (also matching {expandRoles(roleList).filter((r) => !roleList.map((x) => x.toLowerCase()).includes(r.toLowerCase())).slice(0, 6).join(", ")}…)</>
               )}
               .
             </span>

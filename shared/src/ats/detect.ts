@@ -66,8 +66,19 @@ export function feedKey(ref: AtsRef): string {
 }
 
 /** Human-friendly company name from the ATS token: "scale-ai" -> "Scale Ai". */
+/** Board IDs whose brand spelling title-casing gets wrong. */
+const BRAND: Record<string, string> = {
+  openai: "OpenAI", github: "GitHub", gitlab: "GitLab", doordash: "DoorDash", linkedin: "LinkedIn", youtube: "YouTube",
+  paypal: "PayPal", hubspot: "HubSpot", mongodb: "MongoDB", scaleai: "Scale AI", deepmind: "DeepMind", tiktok: "TikTok",
+  bytedance: "ByteDance", jpmorgan: "JPMorgan", servicenow: "ServiceNow", cockroachlabs: "Cockroach Labs",
+  planetscale: "PlanetScale", posthog: "PostHog", huggingface: "Hugging Face", elevenlabs: "ElevenLabs", xai: "xAI",
+  nvidia: "NVIDIA", ibm: "IBM", amd: "AMD", sofi: "SoFi", spacex: "SpaceX",
+};
+
 export function companyNameFromRef(ref: AtsRef): string {
   const raw = ref.kind === "custom" ? safeHost(ref.token) : ref.token;
+  const brand = BRAND[raw.toLowerCase().replace(/[-_.\s]+/g, "")];
+  if (brand) return brand;
   return raw.replace(/[-_.]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).trim();
 }
 

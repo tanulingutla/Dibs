@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { APP_NAME, IS_EXTENSION, env, missingConfig } from "../config";
 import { signIn, signOut, watchUser, type User } from "../firebase/auth";
 import { initRemoteConfig } from "../firebase/remoteConfig";
@@ -90,6 +90,18 @@ function Shell({ user }: { user: User }) {
       .catch(() => {});
   }, []);
 
+  // On narrow screens the tab bar scrolls sideways: keep the active tab visible (horizontal scroll only).
+  const tabsRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const bar = tabsRef.current;
+    const active = bar?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!bar || !active) return;
+    const left = active.offsetLeft - bar.offsetLeft;
+    if (left < bar.scrollLeft || left + active.offsetWidth > bar.scrollLeft + bar.clientWidth) {
+      bar.scrollTo({ left: Math.max(0, left - 24), behavior: "smooth" });
+    }
+  }, [nav.tab]);
+
   // Keep the URL in sync so reloads and shared links land on the same tab.
   useEffect(() => {
     const p = new URLSearchParams();
@@ -122,14 +134,21 @@ function Shell({ user }: { user: User }) {
             Sign out
           </button>
         </header>
-        <nav className="tabs" role="tablist" aria-label="Sections">
+        <nav className="tabs" role="tablist" aria-label="Sections" ref={tabsRef}>
           {TABS.map((t) => (
-            <button key={t.id} role="tab" aria-selected={nav.tab === t.id} className="tab" onClick={() => value.go(t.id)}>
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={nav.tab === t.id}
+              className="tab"
+              onClick={() => value.go(t.id)}
+            >
               {t.label}
             </button>
           ))}
         </nav>
-        <main className="content" role="tabpanel">
+        <main className={`content content--${WIDE_TABS.has(nav.tab) ? "wide" : "narrow"}`} role="tabpanel">
+          <TabBoundary key={nav.tab}>
           {!IS_EXTENSION && <OpenInExtension />}
           {nav.tab === "profile" && <Profile />}
           {nav.tab === "radar" && <Radar />}
@@ -139,10 +158,33 @@ function Shell({ user }: { user: User }) {
           {nav.tab === "insights" && <Insights />}
           {nav.tab === "ask" && <Ask />}
           {nav.tab === "settings" && <Settings />}
+          </TabBoundary>
         </main>
       </div>
     </NavContext.Provider>
   );
+}
+
+/** Wide layouts for list/dashboard tabs; forms stay at a readable width. */
+const WIDE_TABS = new Set<Tab>(["radar", "tracker", "insights", "vault"]);
+
+/** One broken tab shows an error instead of blanking the whole app. */
+class TabBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="note note--error" role="alert">
+        This section hit an error: {this.state.error.message}.{" "}
+        <button className="link-btn" onClick={() => this.setState({ error: null })}>
+          Try again
+        </button>
+      </div>
+    );
+  }
 }
 
 function TrackerTab() {

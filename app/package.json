@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "design": "vite --mode design",
     "build:web": "vite build --mode web",
     "build:ext": "vite build --mode extension",
     "typecheck": "tsc --noEmit"

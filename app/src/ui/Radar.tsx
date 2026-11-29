@@ -93,6 +93,8 @@ export function Radar() {
     <FitContext.Provider value={fitData}>
       {focused && <FocusedJob job={focused} />}
 
+      <div className="radar-layout">
+      <div className="radar-main">
       <Card
         title="Job radar"
         aside={
@@ -141,17 +143,21 @@ export function Radar() {
           ))}
         </ul>
       )}
+      </div>
 
-      <Companies companies={companies.items} loading={companies.loading} filters={settings?.filters ?? null} />
-      {settings && (
-        <Filters
-          settings={settings}
-          onSaved={(s) => {
-            setSettings(s);
-            runCheckWith(s.filters);
-          }}
-        />
-      )}
+      <aside className="radar-side" aria-label="Companies and filters">
+        <Companies companies={companies.items} loading={companies.loading} filters={settings?.filters ?? null} />
+        {settings && (
+          <Filters
+            settings={settings}
+            onSaved={(s) => {
+              setSettings(s);
+              runCheckWith(s.filters);
+            }}
+          />
+        )}
+      </aside>
+      </div>
     </FitContext.Provider>
   );
 
@@ -283,16 +289,18 @@ function FitSummary({ fit, open, onToggle }: { fit: QuickFit; open: boolean; onT
   if (fit.overallPct === null && !fit.checks.length) return null;
   return (
     <div className="fit">
-      <button className="fit__line link-btn" onClick={onToggle} aria-expanded={open}>
+      <div className="fit__line">
         {fit.blocked ? (
           <strong className="bad">✕ {fit.blocked}</strong>
         ) : fit.overallPct !== null ? (
-          <strong className={pctClass(fit.overallPct)}>{fit.overallPct}% fit</strong>
+          <strong className={`fit__pct ${pctClass(fit.overallPct)}`}>{fit.overallPct}% fit</strong>
         ) : null}
-        {fit.strengths.length > 0 && <span className="muted"> · strong: {fit.strengths.slice(0, 3).map((s) => s.skill).join(", ")}</span>}
-        {fit.missing.length > 0 && <span className="muted"> · lacking: {fit.missing.slice(0, 3).join(", ")}</span>}
-        <span className="fit__why"> {open ? "hide" : "why?"}</span>
-      </button>
+        {fit.strengths.length > 0 && <span className="muted"> · strong in {fit.strengths.slice(0, 3).map((s) => s.skill).join(", ")}</span>}
+        {fit.missing.length > 0 && <span className="muted"> · lacking {fit.missing.slice(0, 3).join(", ")}</span>}{" "}
+        <button className="fit__why link-btn" onClick={onToggle} aria-expanded={open}>
+          {open ? "Hide details" : "Why?"}
+        </button>
+      </div>
       {open && (
         <div className="fit__detail">
           <ul className="fit__checks">

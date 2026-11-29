@@ -3,11 +3,17 @@
   "private": true,
   "version": "0.1.0",
   "license": "Apache-2.0",
-  "workspaces": ["shared", "app"],
+  "workspaces": [
+    "shared",
+    "app"
+  ],
   "scripts": {
     "test": "npm -w shared run test",
     "build:web": "npm -w app run build:web",
     "build:ext": "npm -w app run build:ext",
     "typecheck": "npm -w shared run typecheck && npm -w app run typecheck"
+  },
+  "devDependencies": {
+    "puppeteer-core": "25.17.0"
   }
 }

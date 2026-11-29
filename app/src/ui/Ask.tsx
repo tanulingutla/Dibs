@@ -34,7 +34,10 @@ export function Ask() {
   const [pending, setPending] = useState<(ConfirmRequest & { resolve: (ok: boolean) => void }) | null>(null);
   const end = useRef<HTMLDivElement>(null);
 
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [msgs, pending]);
+  useEffect(() => {
+    // Braces matter: newer Chrome returns a Promise from scrollIntoView, which React would treat as a cleanup.
+    end.current?.scrollIntoView({ block: "end" });
+  }, [msgs, pending]);
 
   if (privateMode)
     return (

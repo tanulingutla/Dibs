@@ -35,6 +35,9 @@ function extensionManifest(env: Record<string, string>): Plugin {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode === "extension" ? "extension" : mode, here, "VITE_");
   const isExtension = mode === "extension";
+  // Design mode: the real UI on in-memory Firebase stand-ins + sample data, for layout work and screenshots.
+  const isDesign = mode === "design";
+  const design = (f: string) => resolve(here, `src/design/${f}.ts`);
 
   return {
     root: here,
@@ -43,11 +46,19 @@ export default defineConfig(({ mode }) => {
     envDir: here,
     define: { __IS_EXTENSION__: JSON.stringify(isExtension) },
     resolve: {
-      alias: {
-        // MV3 extensions must use the web-extension build of Auth (no remote code / popups).
-        "auth-sdk": isExtension ? "firebase/auth/web-extension" : "firebase/auth",
-        "#google-sign-in": resolve(here, `src/firebase/googleSignIn.${isExtension ? "ext" : "web"}.ts`),
-      },
+      alias: isDesign
+        ? [
+            { find: /^firebase\/firestore$/, replacement: design("firestore") },
+            { find: /^firebase\/(app|app-check|remote-config)$/, replacement: design("platform") },
+            { find: /^firebase\/ai$/, replacement: design("ai") },
+            { find: /^auth-sdk$/, replacement: design("auth") },
+            { find: /^#google-sign-in$/, replacement: design("auth") },
+          ]
+        : {
+            // MV3 extensions must use the web-extension build of Auth (no remote code / popups).
+            "auth-sdk": isExtension ? "firebase/auth/web-extension" : "firebase/auth",
+            "#google-sign-in": resolve(here, `src/firebase/googleSignIn.${isExtension ? "ext" : "web"}.ts`),
+          },
     },
     build: {
       outDir: isExtension ? "dist-ext" : "dist-web",
@@ -61,6 +72,6 @@ export default defineConfig(({ mode }) => {
         output: isExtension ? { entryFileNames: (c) => (c.name === "background" ? "background.js" : "assets/[name]-[hash].js") } : {},
       },
     },
-    server: { port: 5173 },
+    server: { port: isDesign ? 5174 : 5173 },
   };
 });

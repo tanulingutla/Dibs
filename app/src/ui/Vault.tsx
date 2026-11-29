@@ -117,7 +117,12 @@ function RecordRow({ r, onEdit }: { r: VaultRecord; onEdit: () => void }) {
           <span className="app__title">{r.title}</span>
           <span className="app__company">
             {[r.org, r.location].filter(Boolean).join(" · ")}
-            {(r.start || r.end) && <span className="muted"> · {[r.start, r.end].filter(Boolean).join(" – ")}</span>}
+            {(r.start || r.end) && (
+              <span className="muted">
+                {r.org || r.location ? " · " : ""}
+                {[r.start, r.end].filter(Boolean).join(" – ")}
+              </span>
+            )}
           </span>
           {r.stack.length > 0 && (
             <span className="chips" style={{ marginTop: 4 }}>
@@ -128,9 +133,11 @@ function RecordRow({ r, onEdit }: { r: VaultRecord; onEdit: () => void }) {
               ))}
             </span>
           )}
-          <span className="app__meta">
-            {r.responsibilities.length} responsibilities · {r.outcomes.length} outcomes
-          </span>
+          {r.responsibilities.length + r.outcomes.length > 0 && (
+            <span className="app__meta">
+              {[plural(r.responsibilities.length, "responsibility", "responsibilities"), plural(r.outcomes.length, "outcome", "outcomes")].filter(Boolean).join(" · ")}
+            </span>
+          )}
         </div>
         <div className="row row--tight">
           <button className="btn btn--sm" onClick={onEdit}>
@@ -149,6 +156,7 @@ function RecordRow({ r, onEdit }: { r: VaultRecord; onEdit: () => void }) {
   );
 }
 
+const plural = (n: number, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : "");
 const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 const csv = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
 

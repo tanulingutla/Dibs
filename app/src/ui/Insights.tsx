@@ -47,6 +47,7 @@ export function Insights() {
         />
       </div>
 
+      <div className="insights-grid">
       <Card title="Funnel">
         <Funnel m={metrics} />
       </Card>
@@ -78,6 +79,7 @@ export function Insights() {
         {metrics.stale.length > 0 && <p className="small muted">A short follow-up to the recruiter, or marking it Rejected, keeps your numbers honest.</p>}
       </Card>
 
+      </div>
       <Card title="By company">
         <div className="table-wrap">
           <table className="table">
@@ -187,6 +189,7 @@ function Weekly({ m }: { m: Metrics }) {
       </div>
       <details className="small">
         <summary className="muted">Table view</summary>
+        <div className="table-wrap">
         <table className="table">
           <tbody>
             {m.weekly.map((w) => (
@@ -197,6 +200,7 @@ function Weekly({ m }: { m: Metrics }) {
             ))}
           </tbody>
         </table>
+        </div>
       </details>
     </div>
   );

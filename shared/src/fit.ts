@@ -166,8 +166,8 @@ export function quickFit(
   // Structured posting: AI analysis from the server when present, else rules. The user's own skills are
   // searched for too, so niche tools (Figma, SAP, Tableau…) aren't missed.
   const analysis = job.analysis?.source === "ai" ? withUserSkills(job, job.analysis, user.skills) : analyzePosting(job, user.skills);
-  const required = analysis.required;
-  const preferred = analysis.preferred.filter((p) => !required.some((r) => canonicalSkill(r) === canonicalSkill(p)));
+  const required = analysis.required.map(tidy);
+  const preferred = analysis.preferred.map(tidy).filter((p) => !required.some((r) => canonicalSkill(r) === canonicalSkill(p)));
   const skills = [...required, ...preferred];
 
   const ev = new Map<string, Evidence>(skills.map((s) => [s, evidenceFor(s, records)]));
@@ -179,7 +179,8 @@ export function quickFit(
   const declared = new Set(user.skills.map(canonicalSkill));
   const notDirect = skills.filter((s) => ev.get(s)!.kind !== "direct");
   const missing = notDirect.filter((s) => ev.get(s)!.kind === "none" && !declared.has(canonicalSkill(s)));
-  const unproven = notDirect.filter((s) => declared.has(canonicalSkill(s)));
+  // A skill shown as "close" (related) isn't repeated under "needs proof".
+  const unproven = notDirect.filter((s) => declared.has(canonicalSkill(s)) && ev.get(s)!.kind === "none");
 
   const credit = (s: string) => ({ direct: 1, related: 0.5, none: 0 })[ev.get(s)!.kind];
   const denom = 2 * required.length + preferred.length;
@@ -264,6 +265,11 @@ export function quickFit(
     yearsYouHave,
     yearsRequired: analysis.yearsMin,
   };
+}
+
+/** "backend" -> "Backend", "data structures" -> "Data structures"; leaves "PostgreSQL", "gRPC" alone. */
+function tidy(s: string): string {
+  return /^[a-z]/.test(s) && s === s.toLowerCase() && !/^(c\+\+|c#|ios|grpc|dbt|npm)$/.test(s) ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 }
 
 /** AI analysis is shared across users; add the user's own skills that the posting mentions. */
