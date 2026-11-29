@@ -39,6 +39,17 @@ export function Radar() {
     loadRadarSettings().then(setSettings).catch(setError);
   }, []);
 
+  // Baseline any company that has never been checked (e.g. added by demo data or on another device),
+  // once per session, so its open roles show up without waiting for the server poller.
+  const [baselined] = useState(() => new Set<string>());
+  useEffect(() => {
+    if (!settings) return;
+    const todo = companies.items.filter((c) => !c.lastPolledAt && !c.lastError && !baselined.has(c.id));
+    if (!todo.length) return;
+    todo.forEach((c) => baselined.add(c.id));
+    checkNow(todo, settings.filters).catch(setError);
+  }, [settings, companies.items, baselined]);
+
   const newJobs = jobs.items.filter((j) => j.isNew);
   const shown = view === "new" ? newJobs : jobs.items;
   const sorted = useMemo(
