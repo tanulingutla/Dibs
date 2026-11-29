@@ -50,7 +50,7 @@ export class OnDeviceUnavailableError extends Error {
   constructor(cause?: unknown) {
     super(
       "On-device AI (Gemini Nano) is not available in this browser, and Private mode / this task forbids cloud fallback. " +
-        "Use Chrome 139+ with chrome://flags/#prompt-api-for-gemini-nano-multimodal-input enabled, then download the model in Settings.",
+        "Enable chrome://flags/#prompt-api-for-gemini-nano and relaunch Chrome, then download the model in Settings.",
     );
     this.name = "OnDeviceUnavailableError";
     if (cause) this.cause = cause;

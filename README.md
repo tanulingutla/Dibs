@@ -129,7 +129,7 @@ Requirements: Node 20+, Chrome 139+ (for on-device AI), a Firebase project on th
    echo "DASHBOARD_URL=https://<project>.web.app" > functions/.env   # used in email links (gitignored)
    npx firebase-tools deploy --only hosting,functions,firestore,remoteconfig
    ```
-8. **On-device AI.** Enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, restart Chrome, then open **Settings → Download Gemini Nano** in Earlybird.
+8. **On-device AI.** Enable `chrome://flags/#prompt-api-for-gemini-nano` and `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, relaunch Chrome, then open **Settings → Download Gemini Nano** in Earlybird.
 
 ## Try it in two minutes
 

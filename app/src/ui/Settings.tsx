@@ -14,7 +14,7 @@ const STATUS_TEXT: Record<DeviceAvailability, string> = {
   downloadable: "Supported but not downloaded yet. Download it to run AI on-device.",
   downloading: "Downloading Gemini Nano…",
   unavailable: "This device can't run Gemini Nano (hardware or storage). AI will use the cloud.",
-  unsupported: "Chrome's Prompt API isn't available here. Use Chrome 139+ with chrome://flags/#prompt-api-for-gemini-nano-multimodal-input enabled.",
+  unsupported: "Chrome's Prompt API isn't available here. In Chrome, enable chrome://flags/#prompt-api-for-gemini-nano (and #prompt-api-for-gemini-nano-multimodal-input), then relaunch.",
 };
 
 export function Settings() {
