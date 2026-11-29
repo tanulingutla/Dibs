@@ -35,6 +35,7 @@ export async function saveProfile(p: UserProfile & { notify: boolean; notifyEmai
     locations: clean(p.locations),
     seniority: p.seniority,
     skills: clean(p.skills, 100),
+    minMatch: [0, 30, 50, 70].includes(p.minMatch) ? p.minMatch : 0,
   };
   const filters: RadarFilters = {
     titleKeywords: profile.targetRoles.map((r) => r.toLowerCase()),

@@ -24,6 +24,7 @@ import {
   fetchFeed,
   hasFeed,
   parseList,
+  passesMinMatch,
   planPoll,
   quickFit,
   type AtsRef,
@@ -82,6 +83,8 @@ interface UserCtx {
   email: string | null;
   /** Skills the user listed on their profile (for "unproven" vs "missing" in emails). */
   skills: string[];
+  /** Only email jobs where the Vault shows at least this % of the posting's skills. */
+  minMatch: number;
   notify: boolean;
   filters: RadarFilters;
 }
@@ -118,6 +121,7 @@ function userLoader(fallback: RadarFilters) {
             email: (d.notifyEmail as string) || (d.email as string) || null,
             notify: d.notify !== false,
             skills: Array.isArray(d.profile?.skills) ? (d.profile.skills as string[]) : [],
+            minMatch: typeof d.profile?.minMatch === "number" ? (d.profile.minMatch as number) : 0,
             filters: f
               ? { titleKeywords: f.titleKeywords ?? [], excludeKeywords: f.excludeKeywords ?? [], locations: f.locations ?? [] }
               : fallback,
@@ -212,13 +216,19 @@ async function sendEmails(newByUser: NewByUser, getUser: ReturnType<typeof userL
     const user = await getUser(uid);
     if (!user.notify || !user.email || !matches.length) continue;
     const fits = await fitsFor(uid, matches, user.skills);
-    const mail = buildNewJobsEmail(user.email, matches, now, DASHBOARD_URL.value(), fits);
+    // Roles matched by title; now keep only the ones that also fit the user's skills well enough.
+    const worth = matches.filter((m) => passesMinMatch(fits[m.id], user.minMatch));
+    if (!worth.length) {
+      logger.info(`${matches.length} new job(s) for ${uid} below their ${user.minMatch}% minimum match; not emailed`);
+      continue;
+    }
+    const mail = buildNewJobsEmail(user.email, worth, now, DASHBOARD_URL.value(), fits);
     const batch = db.batch();
     // Trigger Email extension (firebase/firestore-send-email) watches this collection.
     batch.set(db.collection("mail").doc(), { ...mail, uid, createdAt: FieldValue.serverTimestamp() });
-    for (const m of matches) batch.update(db.doc(`users/${uid}/jobs/${m.id}`), { notifiedAt: now });
+    for (const m of worth) batch.update(db.doc(`users/${uid}/jobs/${m.id}`), { notifiedAt: now });
     await batch.commit();
-    logger.info(`emailed ${matches.length} new job(s) to user ${uid}`);
+    logger.info(`emailed ${worth.length} new job(s) to user ${uid}`);
   }
 }
 

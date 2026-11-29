@@ -73,11 +73,12 @@ service cloud.firestore {
     // What the user is looking for: drives radar filters and job-fit in alert emails.
     function validUserProfile(p) {
       return p is map
-        && p.keys().hasOnly(['targetRoles', 'locations', 'seniority', 'skills'])
+        && p.keys().hasOnly(['targetRoles', 'locations', 'seniority', 'skills', 'minMatch'])
         && p.targetRoles is list && p.targetRoles.size() <= 50
         && p.locations is list && p.locations.size() <= 50
         && p.skills is list && p.skills.size() <= 100
-        && p.seniority in ['intern', 'entry', 'mid', 'senior', ''];
+        && p.seniority in ['intern', 'entry', 'mid', 'senior', '']
+        && (!('minMatch' in p) || p.minMatch in [0, 30, 50, 70]);
     }
 
     // Profile: email, display name, radar filters, resume header. Only the owner.

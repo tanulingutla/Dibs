@@ -20,9 +20,11 @@ export interface UserProfile {
   seniority: "intern" | "entry" | "mid" | "senior" | "";
   /** Skills the user says they have. Shown as "unproven" until a Vault record evidences them. */
   skills: string[];
+  /** Only email postings where the Vault shows at least this % of the technologies (0 = every role match). */
+  minMatch: number;
 }
 
-export const EMPTY_PROFILE: UserProfile = { targetRoles: [], locations: [], seniority: "", skills: [] };
+export const EMPTY_PROFILE: UserProfile = { targetRoles: [], locations: [], seniority: "", skills: [], minMatch: 0 };
 
 /** Title words to exclude for each seniority target (applied to radar filters). */
 export const SENIORITY_EXCLUDES: Record<UserProfile["seniority"], string[]> = {
@@ -37,10 +39,15 @@ export const SENIORITY_EXCLUDES: Record<UserProfile["seniority"], string[]> = {
 export function jobSkills(title: string, description: string, extra: string[] = []): string[] {
   const text = `${title}\n${description}`;
   const lower = text.toLowerCase();
-  const found = [...JD_LEXICON, ...extra]
-    .filter((s) => s.trim() && mentions(text, s))
-    .map((s) => ({ s, n: countForms(lower, s) }))
-    .sort((a, b) => b.n - a.n)
+  // The user's own spelling wins ("Figma"), then the posting's ("PostgreSQL"), then the lexicon's.
+  const display = (s: string) => {
+    const i = lower.indexOf(s.toLowerCase());
+    return i >= 0 && !/^[a-z]/.test(s) ? s : i >= 0 ? text.slice(i, i + s.length) : s;
+  };
+  const found = [...extra.map((s) => s.trim()), ...JD_LEXICON]
+    .filter((s) => s && mentions(text, s))
+    .map((s, order) => ({ s: display(s), n: countForms(lower, s), order }))
+    .sort((a, b) => b.n - a.n || a.order - b.order)
     .map((x) => x.s);
   return dedupeSkills(found).slice(0, 15);
 }
@@ -72,10 +79,26 @@ export interface QuickFit {
   topRecords: FitRecord[];
   /** 0-100: share of the posting's technologies the Vault evidences. Null if the posting names none. */
   matchPct: number | null;
+  /** Strong areas: each covered skill with the records that prove it. */
+  strengths: { skill: string; proof: string[] }[];
+  /** Minimum years of experience the posting asks for, if it states one. */
+  yearsRequired: number | null;
+}
+
+/** "3+ years of experience", "at least 5 years", "2-4 years of professional experience" -> smallest number. */
+export function yearsRequired(description: string): number | null {
+  const re = /(?:at least|minimum of|min\.?)?\s*(\d{1,2})\s*\+?\s*(?:-|–|to)?\s*(?:\d{1,2})?\s*\+?\s*years?(?:\s+of)?(?:\s+\w+){0,4}?\s+experience/gi;
+  let best: number | null = null;
+  for (const m of description.matchAll(re)) {
+    const n = Number(m[1]);
+    if (n > 0 && n <= 20) best = best === null ? n : Math.min(best, n);
+  }
+  return best;
 }
 
 export function quickFit(job: { title: string; description: string }, records: VaultRecord[], declaredSkills: string[] = []): QuickFit {
-  const skills = jobSkills(job.title, job.description);
+  // The user's own skills are searched for too, so niche tools (Figma, SAP, Tableau…) aren't missed.
+  const skills = jobSkills(job.title, job.description, declaredSkills);
   const usable = records.filter((r) => r.kind !== "education");
   const scored = usable
     .map((r) => ({ r, matched: evidencedSkills(r, skills) }))
@@ -94,5 +117,15 @@ export function quickFit(job: { title: string; description: string }, records: V
     unproven: uncovered.filter((s) => declared.has(canonicalSkill(s))),
     topRecords: scored.slice(0, 3).map(({ r, matched }) => ({ id: r.id, title: r.title, kind: r.kind, matched })),
     matchPct: skills.length ? Math.round((100 * covered.length) / skills.length) : null,
+    strengths: covered.map((skill) => ({
+      skill,
+      proof: records.filter((r) => evidencedSkills(r, [skill]).length).map((r) => r.title).slice(0, 2),
+    })),
+    yearsRequired: yearsRequired(job.description),
   };
+}
+
+/** Should this job be emailed, given the user's minimum match setting? Postings naming no technologies always pass. */
+export function passesMinMatch(fit: QuickFit | undefined, minMatch: number): boolean {
+  return !minMatch || !fit || fit.matchPct === null || fit.matchPct >= minMatch;
 }

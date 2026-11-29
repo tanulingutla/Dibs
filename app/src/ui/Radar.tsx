@@ -229,9 +229,11 @@ function JobCard({ job, highlight }: { job: Job; highlight?: boolean }) {
       {fit && fit.matchPct !== null && (
         <div className="fit-line">
           <strong className={fit.matchPct >= 60 ? "ok-text" : fit.matchPct >= 30 ? "warn-text" : "bad"}>{fit.matchPct}% match</strong>
-          {fit.topRecords.length > 0 && <span className="muted"> · use {fit.topRecords.map((r) => r.title).join(", ")}</span>}
-          {fit.missing.length > 0 && <span className="muted"> · missing {fit.missing.slice(0, 4).join(", ")}</span>}
+          {fit.strengths.length > 0 && <span className="muted"> · strong: {fit.strengths.slice(0, 4).map((s) => s.skill).join(", ")}</span>}
+          {fit.missing.length > 0 && <span className="muted"> · lacking: {fit.missing.slice(0, 4).join(", ")}</span>}
           {fit.unproven.length > 0 && <span className="muted"> · needs proof: {fit.unproven.slice(0, 3).join(", ")}</span>}
+          {fit.yearsRequired !== null && <span className="muted"> · asks {fit.yearsRequired}+ yrs</span>}
+          {fit.topRecords.length > 0 && <span className="muted"> · use {fit.topRecords.map((r) => r.title).join(", ")}</span>}
         </div>
       )}
 

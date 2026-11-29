@@ -130,6 +130,20 @@ export function Profile() {
             </span>
           </label>
           <div className="field">
+            <span>Only email me roles where I match at least</span>
+            <div className="seg" role="group" aria-label="Minimum skill match">
+              {[0, 30, 50, 70].map((m) => (
+                <button key={m} aria-pressed={(p.minMatch ?? 0) === m} onClick={() => setP({ ...p, minMatch: m })}>
+                  {m === 0 ? "Any match" : `${m}%`}
+                </button>
+              ))}
+            </div>
+            <span className="small muted">
+              Match = how many of the skills in a posting your projects and experience actually show. Every email lists your strong
+              areas and what you're lacking for each role.
+            </span>
+          </div>
+          <div className="field">
             <span>Email alerts</span>
             <Toggle checked={p.notify} onChange={(v) => setP({ ...p, notify: v })} label="Email me new matching jobs" />
             {p.notify && (

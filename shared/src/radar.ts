@@ -182,26 +182,30 @@ function describeAge(job: JobDoc, now: number): string {
   return m < 120 ? `Posted ${m} minute${m === 1 ? "" : "s"} ago` : `Posted ${formatAgo(job.postedAt, now).replace("posted ", "")}`;
 }
 
+const strongList = (f: QuickFit) => f.strengths.slice(0, 6).map((s) => (s.proof.length ? `${s.skill} (${s.proof.join(", ")})` : s.skill));
+
 function fitText(f: QuickFit | undefined): string[] {
   if (!f) return [];
   const out: string[] = [];
-  if (f.matchPct !== null) out.push(`  Match: ${f.matchPct}% of the technologies in this posting are shown in your projects`);
-  if (f.topRecords.length) out.push(`  Use these: ${f.topRecords.map((r) => `${r.title} (${r.matched.slice(0, 4).join(", ")})`).join("; ")}`);
-  if (f.missing.length) out.push(`  You're missing: ${f.missing.slice(0, 6).join(", ")}`);
-  if (f.unproven.length) out.push(`  On your skills list but no project shows it yet: ${f.unproven.slice(0, 6).join(", ")}`);
+  if (f.matchPct !== null) out.push(`  Match: ${f.matchPct}% of the skills in this posting are shown in your experience`);
+  if (f.strengths.length) out.push(`  Your strong areas: ${strongList(f).join("; ")}`);
+  if (f.missing.length) out.push(`  Where you're lacking: ${f.missing.slice(0, 6).join(", ")}`);
+  if (f.unproven.length) out.push(`  You list these, but no project shows them yet: ${f.unproven.slice(0, 6).join(", ")}`);
+  if (f.yearsRequired !== null) out.push(`  Asks for ${f.yearsRequired}+ years of experience`);
+  if (f.topRecords.length) out.push(`  Put these on your resume: ${f.topRecords.map((r) => r.title).join(", ")}`);
   return out;
 }
 
 function fitHtml(f: QuickFit | undefined): string {
-  if (!f || (!f.skills.length && !f.topRecords.length)) return "";
-  const row = (label: string, body: string) =>
-    `<div style="font-size:13px;margin:3px 0;color:#333"><span style="color:#888">${label}</span> ${body}</div>`;
+  if (!f || (!f.skills.length && f.yearsRequired === null)) return "";
+  const row = (label: string, body: string, color = "#333") =>
+    `<tr><td style="font-size:13px;color:#888;padding:3px 10px 3px 0;vertical-align:top;white-space:nowrap">${label}</td><td style="font-size:13px;color:${color};padding:3px 0">${body}</td></tr>`;
   const parts: string[] = [];
-  if (f.matchPct !== null) parts.push(row("Match", `<strong>${f.matchPct}%</strong> of the posting's technologies are shown in your projects`));
-  if (f.topRecords.length)
-    parts.push(row("Use these", f.topRecords.map((r) => `<strong>${esc(r.title)}</strong> (${esc(r.matched.slice(0, 4).join(", "))})`).join(" · ")));
-  else parts.push(row("Use these", "none of your Vault records match this posting's technologies yet"));
-  if (f.missing.length) parts.push(row("Missing", `<span style="color:#b3261e">${esc(f.missing.slice(0, 6).join(", "))}</span>`));
-  if (f.unproven.length) parts.push(row("Add proof for", esc(f.unproven.slice(0, 6).join(", ")) + " (on your skills list, but no project shows it)"));
-  return `<div style="background:#f7f7f4;border-radius:6px;padding:8px 10px;margin:0 0 10px">${parts.join("")}</div>`;
+  if (f.matchPct !== null) parts.push(row("Match", `<strong>${f.matchPct}%</strong> of the posting's skills are shown in your experience`));
+  parts.push(row("Strong areas", f.strengths.length ? esc(strongList(f).join("; ")) : "none of this posting's skills are in your Vault yet", f.strengths.length ? "#1f8a5b" : "#333"));
+  if (f.missing.length) parts.push(row("Lacking", esc(f.missing.slice(0, 6).join(", ")), "#b3261e"));
+  if (f.unproven.length) parts.push(row("Needs proof", `${esc(f.unproven.slice(0, 6).join(", "))} <span style="color:#888">(you list these, but no project shows them)</span>`));
+  if (f.yearsRequired !== null) parts.push(row("Experience", `asks for ${f.yearsRequired}+ years`));
+  if (f.topRecords.length) parts.push(row("Use on resume", f.topRecords.map((r) => `<strong>${esc(r.title)}</strong>`).join(", ")));
+  return `<table role="presentation" style="background:#f7f7f4;border-radius:6px;padding:8px 10px;margin:0 0 10px;width:100%">${parts.join("")}</table>`;
 }

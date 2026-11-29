@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jobSkills, quickFit } from "./fit";
+import { jobSkills, passesMinMatch, quickFit, yearsRequired } from "./fit";
 import { resolveCompanyByName, slugCandidates, splitUrlsAndNames } from "./ats/resolve";
 import { buildNewJobsEmail, type JobDoc } from "./radar";
 import type { VaultRecord } from "./honesty";
@@ -90,8 +90,10 @@ describe("alert email with fit", () => {
     const job = { title: "SWE", company: "Acme", location: "", applyUrl: "https://x.co/apply", url: "https://x.co", postedAt: null, postedAtPrecision: "unknown" } as unknown as JobDoc;
     const fit = quickFit(JD, [rec("p1", { title: "<Dash>" })]);
     const mail = buildNewJobsEmail("a@b.co", [{ id: "j1", job }], 0, "https://app", { j1: fit });
-    expect(mail.message.text).toContain("Use these: <Dash> (");
-    expect(mail.message.text).toContain("You're missing: ");
+    expect(mail.message.text).toContain("Your strong areas: ");
+    expect(mail.message.text).toContain("(<Dash>)");
+    expect(mail.message.text).toContain("Where you're lacking: ");
+    expect(mail.message.text).toContain("Put these on your resume: <Dash>");
     expect(mail.message.html).toContain("&lt;Dash&gt;");
     expect(mail.message.html).not.toContain("<Dash>");
   });
@@ -103,5 +105,27 @@ describe("abandoned boards", () => {
     const probe = async (q: { kind: string; slug: string }) => live.has(`${q.kind}:${q.slug}`);
     expect((await resolveCompanyByName("Ramp", probe, async () => 1))?.ref.kind).toBe("ashby");
     expect((await resolveCompanyByName("Ramp", probe, async () => 40))?.ref.kind).toBe("greenhouse");
+  });
+});
+
+describe("description scan", () => {
+  it("finds the user's own niche skills in the posting", () => {
+    const f = quickFit({ title: "Product Designer", description: "Daily work in Figma and Tableau dashboards." }, [rec("p1", { stack: ["Figma"] })], ["Figma", "Tableau"]);
+    expect(f.covered).toEqual(["Figma"]);
+    expect(f.unproven).toEqual(["Tableau"]);
+    expect(f.strengths).toEqual([{ skill: "Figma", proof: ["Telemetry dashboard"] }]);
+  });
+
+  it("reads required years of experience", () => {
+    expect(yearsRequired("You have 3+ years of professional experience with Python.")).toBe(3);
+    expect(yearsRequired("2-4 years of experience, or at least 5 years experience in a related field")).toBe(2);
+    expect(yearsRequired("New grads welcome. We were founded 10 years ago.")).toBeNull();
+  });
+
+  it("applies the minimum match setting", () => {
+    const f = quickFit(JD, [rec("p1")]);
+    expect(passesMinMatch(f, 0)).toBe(true);
+    expect(passesMinMatch(f, 70)).toBe(false);
+    expect(passesMinMatch(quickFit({ title: "Recruiter", description: "" }, []), 70)).toBe(true);
   });
 });
