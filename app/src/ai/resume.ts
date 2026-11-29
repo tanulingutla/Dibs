@@ -10,6 +10,7 @@ import {
   type CheckedBullet,
   type RecordScore,
   type VaultRecord,
+  deslop,
 } from "@earlybird/shared";
 import { rcPrompt } from "../firebase/remoteConfig";
 import { runAI, type AiMeta, type JsonSchema } from "./hybrid";
@@ -81,10 +82,13 @@ const BULLETS_SCHEMA: JsonSchema = {
 const BULLETS_SYSTEM = `You write resume bullets for ONE record, using ONLY its numbered source lines.
 Rules (strict):
 - Each bullet rewrites exactly one source line; give its number in source_line.
-- Start with a strong past-tense verb. One line, max ~25 words.
+- Start with a plain past-tense verb that says what the person did (built, wrote, fixed, designed, cut, led, shipped, tested). One line, max ~22 words.
 - Do NOT add any technology, number, metric, percentage, date, team size, employer or outcome that is not in that source line or the record's stack.
-- You may reorder words and emphasize the target skills only if the record already contains them.
-- If a line has no metric, do not invent one.`;
+- You may reorder words and name the target skills only if the record already contains them.
+- If a line has no metric, do not invent one, and do not add a result clause ("…, improving X", "…, ensuring Y").
+- Write like a careful engineer, not a marketer: concrete nouns, no adjectives the source doesn't use.
+- Never use: leveraged, utilized, spearheaded, orchestrated, harnessed, fostered, synergy, cutting-edge, state-of-the-art, seamless, robust, innovative, dynamic, passionate, results-driven, world-class, best-in-class, various, successfully, effectively, "in order to", "a wide range of", "played a key role".
+- No em dashes. No emoji.`;
 
 const VERIFY_SCHEMA: JsonSchema = {
   type: "object",
@@ -208,6 +212,8 @@ export async function tailorResume(jd: string, records: VaultRecord[], onStep: (
       const res = track(
         await runAI<{ bullets: { source_line: number; text: string }[] }>({
           task: "write_bullets",
+          tier: "quality",
+          thinking: "low",
           system: rcPrompt("write_bullets", BULLETS_SYSTEM),
           prompt: `Target role: ${jobRes.data.title}\nEmphasize (only where the record supports it): ${target.join(", ") || "n/a"}\nWrite at most ${max} bullets.\n\n${recordBlock(r)}`,
           schema: BULLETS_SCHEMA,
@@ -217,7 +223,10 @@ export async function tailorResume(jd: string, records: VaultRecord[], onStep: (
       return (res.data.bullets ?? [])
         .filter((b) => b.text?.trim())
         .slice(0, max)
-        .map((b) => ({ text: b.text.trim(), source_record_id: r.id, source_line: b.source_line >= 1 && b.source_line <= lines.length ? b.source_line - 1 : -1 }));
+        .map((b) => {
+          const source_line = b.source_line >= 1 && b.source_line <= lines.length ? b.source_line - 1 : -1;
+          return { text: deslop(b.text.trim(), source_line >= 0 ? lines[source_line] : lines.join(" ")), source_record_id: r.id, source_line };
+        });
     } catch {
       // Fall back to the user's own lines verbatim: always honest.
       return lines.slice(0, max).map((l, i) => ({ text: l, source_record_id: r.id, source_line: i }));
@@ -241,6 +250,8 @@ export async function tailorResume(jd: string, records: VaultRecord[], onStep: (
         const res = track(
           await runAI<{ supported: boolean; unsupported_claims: string[] }>({
             task: "verify_bullet",
+            tier: "quality",
+            thinking: "medium",
             system: rcPrompt("verify_bullet", VERIFY_SYSTEM),
             prompt: `SOURCE (stack: ${r.stack.join(", ")}):\n${source}\n\nBULLET:\n${b.text}`,
             schema: VERIFY_SCHEMA,
@@ -268,6 +279,8 @@ export async function tailorResume(jd: string, records: VaultRecord[], onStep: (
       const res = track(
         await runAI<{ questions: { skill: string; record: number; question: string }[] }>({
           task: "gap_questions",
+          tier: "quality",
+          thinking: "low",
           system: rcPrompt("gap_questions", GAPQ_SYSTEM),
           prompt: `Missing skills: ${missing.join(", ")}\n\nRecords:\n${list}`,
           schema: GAPQ_SCHEMA,
@@ -350,6 +363,8 @@ export interface ImportedRecord {
 export async function importFromResumeText(text: string, isGrounded: (line: string, src: string) => boolean) {
   const res = await runAI<{ records: Omit<ImportedRecord, "dropped">[] }>({
     task: "import_resume",
+    tier: "quality",
+    thinking: "low",
     system: rcPrompt("import_resume", IMPORT_SYSTEM),
     prompt: `Resume text:\n"""\n${text.slice(0, 9000)}\n"""`,
     schema: IMPORT_SCHEMA,

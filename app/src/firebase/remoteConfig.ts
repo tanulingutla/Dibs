@@ -6,10 +6,13 @@ import { getFirebase } from "./app";
  * model names, prompts, and default radar filters. These defaults are used offline / before fetch.
  */
 export const RC_DEFAULTS = {
-  // Cloud fallback for hybrid calls (fast, free tier). See firebase.google.com/docs/ai-logic/models
+  // Cloud fallback for high-volume extraction (skills, scoring, page scan): fastest current model.
+  // Model IDs checked against firebase.google.com/docs/ai-logic/models (Nov 2026).
   cloud_model: "gemini-3.5-flash-lite",
+  // Cloud fallback where wording and judgment matter (bullets, fact checks, gap questions, import).
+  cloud_model_quality: "gemini-4-hydrogen",
   // Function calling runs in the cloud only (Gemini Nano does not support tools).
-  chat_model: "gemini-3.8-flash",
+  chat_model: "gemini-4-hydrogen",
   // JSON map of prompt templates; keys are AI task names. Empty values fall back to code defaults.
   prompts: "{}",
   // Default radar filters for new users (comma separated).

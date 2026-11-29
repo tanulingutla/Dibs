@@ -187,3 +187,22 @@ describe("careers pages (schema.org JobPosting)", () => {
     ]);
   });
 });
+
+import { deslop, SLOP_WORDS } from "./style";
+
+describe("deslop", () => {
+  it("replaces filler and drops unsupported result clauses", () => {
+    expect(deslop("Leveraged React to successfully build a robust dashboard, ensuring seamless scalability across teams.", "Built a React dashboard for fleet telemetry"))
+      .toBe("Used React to build a dashboard.");
+    expect(deslop("Spearheaded migration — in order to cut costs 🚀", "")).toBe("Led migration, to cut costs");
+  });
+  it("keeps a result clause the source actually states", () => {
+    const src = "Moved jobs to Kubernetes, reducing deploy time from 30 to 5 minutes";
+    expect(deslop("Moved batch jobs to Kubernetes, reducing deploy time from 30 to 5 minutes.", src)).toContain("reducing deploy time");
+  });
+  it("leaves plain bullets alone", () => {
+    const b = "Wrote integration tests in Jest for the billing API.";
+    expect(deslop(b, b)).toBe(b);
+    expect(SLOP_WORDS.test(b)).toBe(false);
+  });
+});

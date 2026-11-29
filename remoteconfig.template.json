@@ -4,12 +4,19 @@
       "defaultValue": {
         "value": "gemini-3.5-flash-lite"
       },
-      "description": "Cloud fallback model for every hybrid (on-device-first) AI call",
+      "description": "Cloud fallback for high-volume hybrid calls (JD skills, record scoring, page scan)",
+      "valueType": "STRING"
+    },
+    "cloud_model_quality": {
+      "defaultValue": {
+        "value": "gemini-4-hydrogen"
+      },
+      "description": "Cloud fallback where wording and judgment matter (bullets, fact checks, gap questions, resume import). gemini-4-carbon for strongest reasoning (requires billing)",
       "valueType": "STRING"
     },
     "chat_model": {
       "defaultValue": {
-        "value": "gemini-3.8-flash"
+        "value": "gemini-4-hydrogen"
       },
       "description": "Model for Ask (function calling; cloud only)",
       "valueType": "STRING"

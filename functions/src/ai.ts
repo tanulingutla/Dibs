@@ -8,14 +8,16 @@
  * Output is grounded: AI-listed skills must actually appear in the posting text.
  */
 import { createHash } from "node:crypto";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { getFirestore } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import { defineString } from "firebase-functions/params";
 import { analyzePosting, recordText, textHasSkill, type PostingAnalysis, type VaultRecord } from "../../shared/src/index";
 
-const AI_MODEL = defineString("AI_MODEL", { default: "gemini-3.5-flash-lite", description: "Gemini model for posting analysis" });
-const EMBED_MODEL = defineString("EMBED_MODEL", { default: "gemini-embedding-001", description: "Embedding model for semantic matching" });
+// IDs checked against the current model list (Nov 2026): gemini-3.8-flash is the most capable Flash model;
+// gemini-embedding-2 is the current stable embedding model (768 dims recommended).
+const AI_MODEL = defineString("AI_MODEL", { default: "gemini-3.8-flash", description: "Gemini model for posting analysis" });
+const EMBED_MODEL = defineString("EMBED_MODEL", { default: "gemini-embedding-2", description: "Embedding model for semantic matching" });
 const AI_ENABLED = defineString("AI_ENABLED", { default: "true", description: "Set to false to use rules-only posting analysis" });
 const AI_LOCATION = defineString("AI_LOCATION", { default: "global", description: "Vertex AI location" });
 
@@ -74,7 +76,14 @@ export async function analyzeWithAI(feed: string, job: { externalId: string; tit
     const res = await genai().models.generateContent({
       model: AI_MODEL.value(),
       contents: `Title: ${job.title}\nLocation: ${job.location}\n\nPosting:\n${job.description.slice(0, 12_000)}`,
-      config: { systemInstruction: SYSTEM, responseMimeType: "application/json", responseJsonSchema: SCHEMA, temperature: 0 },
+      config: {
+        systemInstruction: SYSTEM,
+        responseMimeType: "application/json",
+        responseJsonSchema: SCHEMA,
+        temperature: 0,
+        // Extraction needs care (required vs nice-to-have), not long reasoning.
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      },
     });
     const raw = JSON.parse(res.text ?? "{}") as Partial<PostingAnalysis>;
     const text = `${job.title}\n${job.description}`;
@@ -107,7 +116,7 @@ async function embed(texts: string[]): Promise<number[][] | null> {
     const res = await genai().models.embedContent({
       model: EMBED_MODEL.value(),
       contents: texts.map((t) => t.slice(0, 6000)),
-      config: { outputDimensionality: 256, taskType: "SEMANTIC_SIMILARITY" },
+      config: { outputDimensionality: 768 },
     });
     const vecs = (res.embeddings ?? []).map((e) => e.values ?? []);
     return vecs.length === texts.length && vecs.every((v) => v.length) ? vecs : null;

@@ -5,6 +5,7 @@ import {
   InferenceMode,
   type AI,
   type GenerativeModel,
+  ThinkingLevel,
 } from "firebase/ai";
 import { getFirebase } from "../firebase/app";
 import { rcString } from "../firebase/remoteConfig";
@@ -44,7 +45,14 @@ export interface AiRequest {
   schema?: JsonSchema;
   /** Force on-device only for this call (e.g. email bodies), regardless of the global setting. */
   onDeviceOnly?: boolean;
+  /** Cloud model tier: "fast" for high-volume extraction, "quality" where wording/judgment matter. */
+  tier?: "fast" | "quality";
+  /** Cloud thinking level for the quality tier (more thinking = better checks, slower). */
+  thinking?: "low" | "medium" | "high";
 }
+
+const THINKING = { low: ThinkingLevel.LOW, medium: ThinkingLevel.MEDIUM, high: ThinkingLevel.HIGH } as const;
+const cloudModelFor = (req: AiRequest) => rcString(req.tier === "quality" ? "cloud_model_quality" : "cloud_model");
 
 export class OnDeviceUnavailableError extends Error {
   constructor(cause?: unknown) {
@@ -67,8 +75,8 @@ export function ai(): AI {
 const modelCache = new Map<string, GenerativeModel>();
 
 function modelFor(req: AiRequest, onDeviceOnly: boolean): GenerativeModel {
-  const cloudModel = rcString("cloud_model");
-  const key = JSON.stringify([onDeviceOnly, cloudModel, req.system ?? "", req.schema ?? null]);
+  const cloudModel = cloudModelFor(req);
+  const key = JSON.stringify([onDeviceOnly, cloudModel, req.thinking ?? "", req.system ?? "", req.schema ?? null]);
   let model = modelCache.get(key);
   if (model) return model;
 
@@ -87,6 +95,7 @@ function modelFor(req: AiRequest, onDeviceOnly: boolean): GenerativeModel {
       ...(req.system ? { systemInstruction: req.system } : {}),
       generationConfig: {
         temperature: 0.2,
+        ...(req.thinking ? { thinkingConfig: { thinkingLevel: THINKING[req.thinking] } } : {}),
         ...(req.schema ? { responseMimeType: "application/json", responseJsonSchema: req.schema } : {}),
       },
     },
@@ -128,7 +137,7 @@ export async function runAI<T = string>(req: AiRequest): Promise<AiResult<T>> {
     text,
     source,
     latencyMs,
-    model: source === "on_device" ? "Gemini Nano" : rcString("cloud_model"),
+    model: source === "on_device" ? "Gemini Nano" : cloudModelFor(req),
     task: req.task,
   };
 }

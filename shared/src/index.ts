@@ -9,3 +9,4 @@ export * from "./metrics";
 export * from "./fit";
 export * from "./skills";
 export * from "./posting";
+export * from "./style";
