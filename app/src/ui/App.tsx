@@ -4,11 +4,13 @@ import { signIn, signOut, watchUser, type User } from "../firebase/auth";
 import { initRemoteConfig } from "../firebase/remoteConfig";
 import { usePrivateMode } from "../ai/privacy";
 import { useApplications } from "../data/applications";
+import { hasProfile } from "../data/profile";
 import { ErrorNote, Spinner } from "./common";
 import { Ask } from "./Ask";
 import { GmailSync } from "./GmailSync";
 import { Insights } from "./Insights";
 import { NavContext, TABS, navFromUrl, type Nav, type NavState, type Tab } from "./nav";
+import { Profile } from "./Profile";
 import { Radar } from "./Radar";
 import { Resume } from "./Resume";
 import { Settings } from "./Settings";
@@ -79,6 +81,15 @@ function Shell({ user }: { user: User }) {
   const [privateMode] = usePrivateMode();
   const value: Nav = useMemo(() => ({ ...nav, go: (tab: Tab, jobId: string | null = null) => setNav({ tab, jobId }) }), [nav]);
 
+  // First run: send new users to Profile (unless a link asked for a specific tab or job).
+  useEffect(() => {
+    const p = new URLSearchParams(location.search);
+    if (p.get("tab") || p.get("job")) return;
+    hasProfile()
+      .then((ok) => !ok && setNav((n) => (n.tab === "radar" && !n.jobId ? { tab: "profile", jobId: null } : n)))
+      .catch(() => {});
+  }, []);
+
   // Keep the URL in sync so reloads and shared links land on the same tab.
   useEffect(() => {
     const p = new URLSearchParams();
@@ -120,6 +131,7 @@ function Shell({ user }: { user: User }) {
         </nav>
         <main className="content" role="tabpanel">
           {!IS_EXTENSION && <OpenInExtension />}
+          {nav.tab === "profile" && <Profile />}
           {nav.tab === "radar" && <Radar />}
           {nav.tab === "tracker" && <TrackerTab />}
           {nav.tab === "resume" && <Resume key={nav.jobId ?? "none"} />}

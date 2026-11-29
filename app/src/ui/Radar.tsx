@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
-import { detectFromUrl, formatAgo, parseList, parseUrlList, type RadarFilters } from "@earlybird/shared";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { detectFromUrl, formatAgo, parseList, parseUrlList, quickFit, splitUrlsAndNames, type RadarFilters, type VaultRecord } from "@earlybird/shared";
+import { useVault } from "../data/vault";
+import { loadProfile } from "../data/profile";
 import {
   addCompanies,
   applyPlan,
   checkNow,
   dismissJob,
   loadRadarSettings,
+  lookupCompanies,
   removeCompany,
   requestOrigins,
   saveRadarSettings,
@@ -25,7 +28,17 @@ import { AiBadge } from "./AiBadge";
 import { Card, Empty, ErrorNote, Spinner, Toggle } from "./common";
 import { useNav } from "./nav";
 
+/** The user's Vault + declared skills, for per-job fit on cards (same calculation as the alert email). */
+const FitContext = createContext<{ records: VaultRecord[]; skills: string[] }>({ records: [], skills: [] });
+
 export function Radar() {
+  const vault = useVault();
+  const [skills, setSkills] = useState<string[]>([]);
+  useEffect(() => {
+    loadProfile().then((p) => setSkills(p.skills)).catch(() => {});
+  }, []);
+  const fitData = useMemo(() => ({ records: vault.items, skills }), [vault.items, skills]);
+
   const companies = useCompanies();
   const jobs = useJobs();
   const [settings, setSettings] = useState<RadarSettings | null>(null);
@@ -74,7 +87,7 @@ export function Radar() {
   const lastPolled = Math.max(0, ...companies.items.map((c) => c.lastPolledAt ?? 0));
 
   return (
-    <>
+    <FitContext.Provider value={fitData}>
       {focused && <FocusedJob job={focused} />}
 
       <Card
@@ -136,7 +149,7 @@ export function Radar() {
           }}
         />
       )}
-    </>
+    </FitContext.Provider>
   );
 
   async function runCheckWith(filters: RadarFilters) {
@@ -179,6 +192,8 @@ function JobCard({ job, highlight }: { job: Job; highlight?: boolean }) {
   const [stage, setStage] = useState<"idle" | "confirm" | "saving" | "applied" | "tracked">("idle");
   const [error, setError] = useState<unknown>(null);
   const now = Date.now();
+  const fitData = useContext(FitContext);
+  const fit = useMemo(() => (fitData.records.length ? quickFit(job, fitData.records, fitData.skills) : null), [job, fitData]);
 
   async function track(status: "found" | "applied") {
     setStage("saving");
@@ -211,6 +226,14 @@ function JobCard({ job, highlight }: { job: Job; highlight?: boolean }) {
         {job.source === "ai-scan" && <span className="chip chip--quiet">found by AI page scan</span>}
         {job.notifiedAt && <span className="muted">· emailed</span>}
       </div>
+      {fit && fit.matchPct !== null && (
+        <div className="fit-line">
+          <strong className={fit.matchPct >= 60 ? "ok-text" : fit.matchPct >= 30 ? "warn-text" : "bad"}>{fit.matchPct}% match</strong>
+          {fit.topRecords.length > 0 && <span className="muted"> · use {fit.topRecords.map((r) => r.title).join(", ")}</span>}
+          {fit.missing.length > 0 && <span className="muted"> · missing {fit.missing.slice(0, 4).join(", ")}</span>}
+          {fit.unproven.length > 0 && <span className="muted"> · needs proof: {fit.unproven.slice(0, 3).join(", ")}</span>}
+        </div>
+      )}
 
       {stage === "confirm" ? (
         <div className="confirm" role="group" aria-label="Confirm application">
@@ -280,25 +303,51 @@ function Companies({ companies, loading, filters }: { companies: Company[]; load
   const [results, setResults] = useState<AddResult[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [tabChoices, setTabChoices] = useState<{ url: string; title: string; checked: boolean }[] | null>(null);
+  const [notFound, setNotFound] = useState<string[]>([]);
+  const [finding, setFinding] = useState(false);
+  const parsed = useMemo(() => {
+    const { urls, names } = splitUrlsAndNames(text);
+    return { urls: parseUrlList(urls.join("\n")), names };
+  }, [text]);
+  const pending = parsed.urls.length + parsed.names.length;
 
   useEffect(() => {
     if (!loading && companies.length === 0) setOpen(true);
   }, [loading, companies.length]);
 
-  async function add(urls: string[]) {
-    if (!urls.length) return;
+  async function add(urls: string[], names: string[] = []) {
+    if (!urls.length && !names.length) return;
     setBusy(true);
     setError(null);
+    setNotFound([]);
     try {
+      // Company names: find each official job board (Greenhouse / Ashby / Lever) automatically.
+      const displayNames: Record<string, string> = {};
+      let missing: string[] = [];
+      if (names.length) {
+        setFinding(true);
+        const found = await lookupCompanies(names).finally(() => setFinding(false));
+        for (const f of found) {
+          if (!f.careersUrl) continue;
+          displayNames[f.careersUrl] = f.name;
+          urls.push(f.careersUrl);
+        }
+        missing = found.filter((f) => !f.careersUrl).map((f) => f.name);
+        setNotFound(missing);
+      }
+      if (!urls.length) {
+        setText(missing.join("\n"));
+        return;
+      }
       // Extension: ask once for permission to read non-ATS careers pages (to find embedded boards).
       const unknown = urls.filter((u) => !detectFromUrl(u));
       if (unknown.length) await requestOrigins(unknown);
-      const res = await addCompanies(urls, companies);
+      const res = await addCompanies(urls, companies, displayNames);
       setResults(res);
-      setText("");
+      setText(missing.join("\n"));
       setTabChoices(null);
       // Run the first (baseline) check right away in the browser so open roles show up instantly;
-      // the Cloud Function does the same server-side and takes over the 5-minute schedule.
+      // the Cloud Function does the same server-side and takes over the 2-minute schedule.
       const fresh = res.flatMap((r) => (r.company ? [r.company] : []));
       if (fresh.length && filters) {
         setBaselining(true);
@@ -341,18 +390,18 @@ function Companies({ companies, loading, filters }: { companies: Company[]; load
       {open && (
         <>
           <label className="field">
-            <span>Paste career page URLs (one per line, any number)</span>
+            <span>Company names or career page links, one per line</span>
             <textarea
               className="input textarea textarea--sm"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder={"https://boards.greenhouse.io/waymo\nhttps://jobs.lever.co/palantir\nhttps://jobs.ashbyhq.com/openai\nhttps://careers.example.com"}
+              placeholder={"Stripe\nFigma\nhttps://jobs.lever.co/palantir\nhttps://careers.example.com"}
             />
           </label>
           <div className="row">
-            <button className="btn btn--primary btn--sm" disabled={busy || !parseUrlList(text).length} onClick={() => add(parseUrlList(text))}>
+            <button className="btn btn--primary btn--sm" disabled={busy || !pending} onClick={() => add([...parsed.urls], parsed.names)}>
               {busy && <Spinner label="Adding" />}
-              Add {parseUrlList(text).length || ""}
+              {finding ? "Finding job boards…" : `Add ${pending || ""}`}
             </button>
             {IS_EXTENSION && (
               <button className="btn btn--sm" onClick={importTabs} disabled={busy}>
@@ -391,6 +440,12 @@ function Companies({ companies, loading, filters }: { companies: Company[]; load
             </div>
           )}
           {results && <AddSummary results={results} />}
+          {notFound.length > 0 && (
+            <p className="small note note--warn" role="status">
+              Couldn't find an official job board for <strong>{notFound.join(", ")}</strong>. Paste the company's careers page link
+              instead (for example careers.company.com) and Earlybird will detect its job system from the page.
+            </p>
+          )}
           {baselining && (
             <p className="small muted" role="status">
               <Spinner label="Checking" /> Fetching current openings…

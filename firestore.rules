@@ -50,7 +50,7 @@ service cloud.firestore {
         && nullableNum(d.postedAt) && d.firstSeenAt is number;
     }
 
-    function strList(v, maxItems, maxLen) { return v is list && v.size() <= maxItems; }
+    function strList(v, maxItems) { return v is list && v.size() <= maxItems; }
 
     function validRecord(d) {
       return d.keys().hasOnly(['kind', 'title', 'org', 'location', 'start', 'end', 'stack', 'responsibilities',
@@ -58,15 +58,26 @@ service cloud.firestore {
         && d.kind in ['experience', 'project', 'education']
         && str(d.title, 200) && d.title.size() > 0 && str(d.org, 200) && str(d.location, 120)
         && str(d.start, 10) && str(d.end, 10)
-        && strList(d.stack, 60, 80) && strList(d.responsibilities, 30, 400) && strList(d.outcomes, 30, 400)
-        && strList(d.links, 10, 2048) && str(d.summary, 2000) && d.updatedAt is number;
+        && strList(d.stack, 60) && strList(d.responsibilities, 30) && strList(d.outcomes, 30)
+        && strList(d.links, 10) && str(d.summary, 2000) && d.updatedAt is number;
     }
 
     function validProfile(d) {
       return (!('filters' in d) || (d.filters.titleKeywords is list && d.filters.titleKeywords.size() <= 50
                                     && d.filters.excludeKeywords is list && d.filters.excludeKeywords.size() <= 50
                                     && d.filters.locations is list && d.filters.locations.size() <= 50))
-        && (!('notifyEmail' in d) || str(d.notifyEmail, 320));
+        && (!('notifyEmail' in d) || str(d.notifyEmail, 320))
+        && (!('profile' in d) || validUserProfile(d.profile));
+    }
+
+    // What the user is looking for: drives radar filters and job-fit in alert emails.
+    function validUserProfile(p) {
+      return p is map
+        && p.keys().hasOnly(['targetRoles', 'locations', 'seniority', 'skills'])
+        && p.targetRoles is list && p.targetRoles.size() <= 50
+        && p.locations is list && p.locations.size() <= 50
+        && p.skills is list && p.skills.size() <= 100
+        && p.seniority in ['intern', 'entry', 'mid', 'senior', ''];
     }
 
     // Profile: email, display name, radar filters, resume header. Only the owner.

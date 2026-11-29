@@ -23,11 +23,14 @@ import {
   hasFeed,
   parseList,
   planPoll,
+  greenhouseJobsUrl,
+  resolveCompanyByName,
   type AtsRef,
   type CompanyDoc,
   type FetchJson,
   type JobDoc,
   type NormalizedJob,
+  type Probe,
   type RadarFilters,
 } from "@earlybird/shared";
 import { getFirebase } from "../firebase/app";
@@ -142,7 +145,7 @@ export interface AddResult {
  * careers page for an embedded board; otherwise it is left "pending" for the server to resolve,
  * or marked "custom" for the AI page scan.
  */
-export async function addCompanies(urls: string[], existing: Company[]): Promise<AddResult[]> {
+export async function addCompanies(urls: string[], existing: Company[], displayNames: Record<string, string> = {}): Promise<AddResult[]> {
   const known = new Set(existing.map((c) => c.careersUrl.toLowerCase()));
   const knownFeeds = new Set(existing.filter((c) => c.ats).map((c) => `${c.ats!.kind}:${c.ats!.token}:${c.ats!.site ?? ""}`.toLowerCase()));
   const results: AddResult[] = [];
@@ -186,7 +189,7 @@ export async function addCompanies(urls: string[], existing: Company[]): Promise
     }
 
     const company: CompanyDoc = {
-      name: companyNameFromRef(ats ?? { kind: "custom", token: url }),
+      name: (displayNames[url] ?? companyNameFromRef(ats ?? { kind: "custom", token: url })).slice(0, 200),
       careersUrl: url,
       ats,
       status,
@@ -286,4 +289,32 @@ export async function dismissJob(id: string) {
 export async function getJob(id: string): Promise<Job | null> {
   const snap = await getDoc(doc(jobsCol(), id));
   return snap.exists() ? ({ id: snap.id, ...(snap.data() as JobDoc) } as Job) : null;
+}
+
+// ---------------- adding companies by name ----------------
+
+const browserProbe: Probe = async (req) => {
+  const res = await fetch(req.url, { method: req.method, credentials: "omit" });
+  return res.ok;
+};
+
+const countGreenhouse = async (slug: string) => {
+  const res = await fetch(greenhouseJobsUrl(slug), { credentials: "omit" });
+  return res.ok ? (((await res.json()) as { jobs?: unknown[] }).jobs?.length ?? 0) : 0;
+};
+
+export interface NameLookup {
+  name: string;
+  /** Official board URL when found; null means "paste the careers page link instead". */
+  careersUrl: string | null;
+}
+
+/** Find each company's official job board from its name (Greenhouse / Ashby / Lever public APIs). */
+export async function lookupCompanies(names: string[]): Promise<NameLookup[]> {
+  return Promise.all(
+    names.map(async (name) => {
+      const hit = await resolveCompanyByName(name, browserProbe, countGreenhouse).catch(() => null);
+      return { name, careersUrl: hit?.careersUrl ?? null };
+    }),
+  );
 }

@@ -1,8 +1,9 @@
 import { createContext, useContext } from "react";
 
-export type Tab = "radar" | "tracker" | "resume" | "vault" | "insights" | "ask" | "settings";
+export type Tab = "profile" | "radar" | "tracker" | "resume" | "vault" | "insights" | "ask" | "settings";
 
 export const TABS: { id: Tab; label: string }[] = [
+  { id: "profile", label: "Profile" },
   { id: "radar", label: "Radar" },
   { id: "tracker", label: "Tracker" },
   { id: "resume", label: "Resume" },

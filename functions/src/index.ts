@@ -1,6 +1,6 @@
 /**
  * Earlybird Cloud Functions
- *  - pollRadar:        every 5 minutes, fetch each followed company's PUBLIC ATS feed once,
+ *  - pollRadar:        every 2 minutes, fetch each followed company's PUBLIC ATS feed once,
  *                      diff against seen job ids, store new matches, and email the user via
  *                      the Trigger Email extension ("mail" collection).
  *  - onCompanyAdded:   when a user adds a company, detect its ATS (if needed) and run the
@@ -25,11 +25,14 @@ import {
   hasFeed,
   parseList,
   planPoll,
+  quickFit,
   type AtsRef,
   type CompanyDoc,
   type FetchJson,
   type JobDoc,
+  type QuickFit,
   type RadarFilters,
+  type VaultRecord,
 } from "../../shared/src/index";
 
 initializeApp();
@@ -37,7 +40,7 @@ const db = getFirestore();
 
 const DASHBOARD_URL = defineString("DASHBOARD_URL", { default: "http://localhost:5173", description: "Hosted dashboard URL used in email links" });
 const REGION = "us-central1";
-const UA = "EarlybirdJobRadar/0.1 (job alerts; polls public job-board APIs every 5 min)";
+const UA = "EarlybirdJobRadar/0.1 (job alerts; polls public job-board APIs every 2 min)";
 const FEED_CONCURRENCY = 8;
 
 // ---------------- helpers ----------------
@@ -77,6 +80,8 @@ async function pool<T>(items: T[], n: number, fn: (t: T) => Promise<void>) {
 
 interface UserCtx {
   email: string | null;
+  /** Skills the user listed on their profile (for "unproven" vs "missing" in emails). */
+  skills: string[];
   notify: boolean;
   filters: RadarFilters;
 }
@@ -112,6 +117,7 @@ function userLoader(fallback: RadarFilters) {
           return {
             email: (d.notifyEmail as string) || (d.email as string) || null,
             notify: d.notify !== false,
+            skills: Array.isArray(d.profile?.skills) ? (d.profile.skills as string[]) : [],
             filters: f
               ? { titleKeywords: f.titleKeywords ?? [], excludeKeywords: f.excludeKeywords ?? [], locations: f.locations ?? [] }
               : fallback,
@@ -189,11 +195,24 @@ function newWriter(): BulkWriter {
   return w;
 }
 
+/** Which of the user's own Vault records fit each new job, and what's missing (deterministic, no AI). */
+async function fitsFor(uid: string, matches: { id: string; job: JobDoc }[], skills: string[]): Promise<Record<string, QuickFit>> {
+  try {
+    const snap = await db.collection(`users/${uid}/vault`).get();
+    const records = snap.docs.map((d) => ({ ...(d.data() as VaultRecord), id: d.id }));
+    return Object.fromEntries(matches.map((m) => [m.id, quickFit(m.job, records, skills)]));
+  } catch (e) {
+    logger.warn(`fit for ${uid} failed`, e);
+    return {};
+  }
+}
+
 async function sendEmails(newByUser: NewByUser, getUser: ReturnType<typeof userLoader>, now: number) {
   for (const [uid, matches] of newByUser) {
     const user = await getUser(uid);
     if (!user.notify || !user.email || !matches.length) continue;
-    const mail = buildNewJobsEmail(user.email, matches, now, DASHBOARD_URL.value());
+    const fits = await fitsFor(uid, matches, user.skills);
+    const mail = buildNewJobsEmail(user.email, matches, now, DASHBOARD_URL.value(), fits);
     const batch = db.batch();
     // Trigger Email extension (firebase/firestore-send-email) watches this collection.
     batch.set(db.collection("mail").doc(), { ...mail, uid, createdAt: FieldValue.serverTimestamp() });
@@ -231,7 +250,7 @@ async function runPoll(rows: CompanyRow[]) {
 // ---------------- exported functions ----------------
 
 export const pollRadar = onSchedule(
-  { schedule: "every 5 minutes", region: REGION, timeoutSeconds: 240, memory: "512MiB", maxInstances: 1, retryCount: 0 },
+  { schedule: "every 2 minutes", region: REGION, timeoutSeconds: 115, memory: "512MiB", maxInstances: 1, retryCount: 0 },
   async () => {
     const snap = await db.collectionGroup("companies").get();
     const rows: CompanyRow[] = snap.docs.map((d) => ({ ref: d.ref, uid: d.ref.parent.parent!.id, data: d.data() as CompanyDoc }));

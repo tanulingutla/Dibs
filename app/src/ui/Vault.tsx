@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { isGrounded, type NewVaultRecord, type RecordKind, type VaultRecord } from "@earlybird/shared";
 import { deleteRecord, loadHeader, saveHeader, saveRecord, useVault, type ResumeHeader } from "../data/vault";
 import { importFromResumeText, type ImportedRecord } from "../ai/resume";
+import { pdfToText } from "../data/importers";
+import { GitHubImport } from "./GitHubImport";
 import type { AiMeta } from "../ai/hybrid";
 import { AiBadge } from "./AiBadge";
 import { Card, Empty, ErrorNote, Spinner } from "./common";
@@ -25,6 +27,7 @@ export function Vault() {
   const vault = useVault();
   const [editing, setEditing] = useState<{ id?: string; rec: NewVaultRecord } | null>(null);
   const [importing, setImporting] = useState(false);
+  const [github, setGithub] = useState(false);
 
   const groups = (["experience", "project", "education"] as RecordKind[]).map((k) => ({
     kind: k,
@@ -39,7 +42,10 @@ export function Vault() {
           !editing && (
             <div className="row row--tight">
               <button className="btn btn--sm" onClick={() => setImporting(!importing)}>
-                Import
+                Import resume
+              </button>
+              <button className="btn btn--sm" onClick={() => setGithub(!github)}>
+                GitHub repos
               </button>
               <button className="btn btn--primary btn--sm" onClick={() => setEditing({ rec: { ...EMPTY } })}>
                 + Add
@@ -56,6 +62,7 @@ export function Vault() {
 
       <HeaderCard />
       {importing && !editing && <ImportCard onDone={() => setImporting(false)} />}
+      {github && !editing && <GitHubImport onDone={() => setGithub(false)} />}
       {editing && <RecordForm initial={editing.rec} id={editing.id} onDone={() => setEditing(null)} />}
 
       {vault.error ? (
@@ -74,6 +81,9 @@ export function Vault() {
               </button>
               <button className="btn" onClick={() => setImporting(true)}>
                 Import from my resume
+              </button>
+              <button className="btn" onClick={() => setGithub(true)}>
+                Import GitHub repos
               </button>
             </div>
           }
@@ -298,17 +308,34 @@ function HeaderCard() {
   );
 }
 
-function ImportCard({ onDone }: { onDone: () => void }) {
+export function ImportCard({ onDone }: { onDone: () => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [result, setResult] = useState<{ records: (ImportedRecord & { keep: boolean })[]; meta: AiMeta } | null>(null);
 
-  async function run() {
+  const [fileName, setFileName] = useState("");
+
+  async function readPdf(file: File | undefined) {
+    if (!file) return;
     setBusy(true);
     setError(null);
     try {
-      const r = await importFromResumeText(text, (l, s) => isGrounded(l, s));
+      const t = await pdfToText(file);
+      setText(t);
+      setFileName(file.name);
+      await run(t);
+    } catch (e) {
+      setError(e);
+      setBusy(false);
+    }
+  }
+
+  async function run(source = text) {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await importFromResumeText(source, (l, s) => isGrounded(l, s));
       setResult({ ...r, records: r.records.map((x) => ({ ...x, keep: true })) });
     } catch (e) {
       setError(e);
@@ -322,7 +349,7 @@ function ImportCard({ onDone }: { onDone: () => void }) {
     setBusy(true);
     try {
       for (const r of result.records.filter((x) => x.keep)) {
-        await saveRecord({ kind: r.kind, title: r.title, org: r.org, location: r.location, start: r.start, end: r.end, stack: r.stack, responsibilities: r.responsibilities, outcomes: r.outcomes, links: [], summary: "" });
+        await saveRecord({ kind: r.kind, title: r.title, org: r.org, location: r.location, start: r.start, end: r.end, stack: r.stack, responsibilities: r.responsibilities.slice(0, 30), outcomes: r.outcomes.slice(0, 30), links: [], summary: "" });
       }
       onDone();
     } catch (e) {
@@ -336,13 +363,18 @@ function ImportCard({ onDone }: { onDone: () => void }) {
       {!result ? (
         <>
           <p className="muted small">
-            Paste your current resume as text. AI splits it into records, copying your wording. Any line that isn't grounded in your
-            text is dropped before you review.
+            Upload your resume PDF or paste it as text. AI splits it into records, copying your wording. Any line that isn't grounded in
+            your text is dropped before you review. The PDF is read in your browser and never uploaded.
           </p>
+          <label className="btn btn--sm file-btn">
+            <input type="file" accept="application/pdf,.pdf" onChange={(e) => readPdf(e.target.files?.[0])} disabled={busy} hidden />
+            {fileName ? `Read ${fileName}` : "Upload resume PDF"}
+          </label>
+          <p className="small muted">or paste the text:</p>
           <textarea className="input textarea" rows={8} value={text} onChange={(e) => setText(e.target.value)} aria-label="Resume text" />
           {error ? <ErrorNote error={error} /> : null}
           <div className="row">
-            <button className="btn btn--primary btn--sm" onClick={run} disabled={busy || text.trim().length < 40}>
+            <button className="btn btn--primary btn--sm" onClick={() => run()} disabled={busy || text.trim().length < 40}>
               {busy && <Spinner label="Reading" />}
               {busy ? "Reading…" : "Structure it"}
             </button>

@@ -6,3 +6,4 @@ export * from "./radar";
 export * from "./honesty";
 export * from "./email";
 export * from "./metrics";
+export * from "./fit";

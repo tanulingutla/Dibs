@@ -32,7 +32,8 @@
     "https://api.lever.co/*",
     "https://api.ashbyhq.com/*",
     "https://*.myworkdayjobs.com/*",
-    "https://gmail.googleapis.com/*"
+    "https://gmail.googleapis.com/*",
+    "https://api.github.com/*"
   ],
   "optional_host_permissions": [
     "https://*/*"

@@ -1,6 +1,7 @@
 import { feedKey } from "./ats/detect";
 import { formatAgo, jobDocId, matchesFilters, minutesSince, newJobs, type RadarFilters } from "./ats/match";
 import type { AtsRef, NormalizedJob } from "./ats/types";
+import type { QuickFit } from "./fit";
 
 /** users/{uid}/companies/{companyId} */
 export interface CompanyDoc {
@@ -121,6 +122,8 @@ export function buildNewJobsEmail(
   jobs: { id: string; job: JobDoc }[],
   now: number,
   dashboardUrl: string,
+  /** Per job id: which of the user's projects fit and what's missing (from quickFit). */
+  fits: Record<string, QuickFit> = {},
 ): MailDoc {
   const sorted = [...jobs].sort((a, b) => (b.job.postedAt ?? 0) - (a.job.postedAt ?? 0));
   const first = sorted[0].job;
@@ -137,6 +140,7 @@ export function buildNewJobsEmail(
     ...sorted.flatMap(({ id, job }) => [
       `• ${job.title} | ${job.company}${job.location ? ` | ${job.location}` : ""}`,
       `  ${describeAge(job, now)}`,
+      ...fitText(fits[id]),
       `  Apply (official): ${job.applyUrl}`,
       `  Open in Earlybird: ${deepLink(id)}`,
       "",
@@ -152,6 +156,7 @@ export function buildNewJobsEmail(
         <div style="font-size:16px;font-weight:600;color:#1c1c1a">${esc(job.title)}</div>
         <div style="color:#555;margin:2px 0 6px">${esc(job.company)}${job.location ? ` · ${esc(job.location)}` : ""}</div>
         <div style="color:#d9622b;font-weight:600;font-size:13px;margin-bottom:10px">${esc(describeAge(job, now))}</div>
+        ${fitHtml(fits[id])}
         <a href="${esc(job.applyUrl)}" style="background:#d9622b;color:#fff;text-decoration:none;padding:8px 14px;border-radius:6px;font-weight:600;display:inline-block">Apply on official site</a>
         <a href="${esc(deepLink(id))}" style="color:#d9622b;margin-left:12px;font-weight:600">Tailor resume in Earlybird</a>
       </td></tr>`,
@@ -175,4 +180,28 @@ function describeAge(job: JobDoc, now: number): string {
   if (job.postedAtPrecision === "day") return `${formatAgo(job.postedAt, now, "day")[0].toUpperCase()}${formatAgo(job.postedAt, now, "day").slice(1)}`;
   const m = minutesSince(job.postedAt, now)!;
   return m < 120 ? `Posted ${m} minute${m === 1 ? "" : "s"} ago` : `Posted ${formatAgo(job.postedAt, now).replace("posted ", "")}`;
+}
+
+function fitText(f: QuickFit | undefined): string[] {
+  if (!f) return [];
+  const out: string[] = [];
+  if (f.matchPct !== null) out.push(`  Match: ${f.matchPct}% of the technologies in this posting are shown in your projects`);
+  if (f.topRecords.length) out.push(`  Use these: ${f.topRecords.map((r) => `${r.title} (${r.matched.slice(0, 4).join(", ")})`).join("; ")}`);
+  if (f.missing.length) out.push(`  You're missing: ${f.missing.slice(0, 6).join(", ")}`);
+  if (f.unproven.length) out.push(`  On your skills list but no project shows it yet: ${f.unproven.slice(0, 6).join(", ")}`);
+  return out;
+}
+
+function fitHtml(f: QuickFit | undefined): string {
+  if (!f || (!f.skills.length && !f.topRecords.length)) return "";
+  const row = (label: string, body: string) =>
+    `<div style="font-size:13px;margin:3px 0;color:#333"><span style="color:#888">${label}</span> ${body}</div>`;
+  const parts: string[] = [];
+  if (f.matchPct !== null) parts.push(row("Match", `<strong>${f.matchPct}%</strong> of the posting's technologies are shown in your projects`));
+  if (f.topRecords.length)
+    parts.push(row("Use these", f.topRecords.map((r) => `<strong>${esc(r.title)}</strong> (${esc(r.matched.slice(0, 4).join(", "))})`).join(" · ")));
+  else parts.push(row("Use these", "none of your Vault records match this posting's technologies yet"));
+  if (f.missing.length) parts.push(row("Missing", `<span style="color:#b3261e">${esc(f.missing.slice(0, 6).join(", "))}</span>`));
+  if (f.unproven.length) parts.push(row("Add proof for", esc(f.unproven.slice(0, 6).join(", ")) + " (on your skills list, but no project shows it)"));
+  return `<div style="background:#f7f7f4;border-radius:6px;padding:8px 10px;margin:0 0 10px">${parts.join("")}</div>`;
 }

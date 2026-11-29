@@ -3,3 +3,4 @@ export * from "./text";
 export * from "./adapters";
 export * from "./detect";
 export * from "./match";
+export * from "./resolve";
