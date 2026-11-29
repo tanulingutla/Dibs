@@ -12,6 +12,7 @@ Early-career job seekers lose twice. Popular roles get flooded within a day, so 
 
 - **Profile in two minutes.** Sign in with Google, set target roles, level, locations and skills, then upload a resume PDF or import GitHub repos. Both become structured Vault records.
 - **Job Radar.** Type company names (Earlybird finds the official job board) or paste any number of career URLs, or import your open tabs. Earlybird detects each company's applicant tracking system (Greenhouse, Lever, Ashby, Workday, or an embedded board found in the careers page HTML) and reads its **official public feed**. A Cloud Function polls every 2 minutes and emails you new matches with the role, the minutes since posting, the official apply link, a deep link into the app, and a job-fit summary: your match %, which of your projects to use, and the skills you are missing. Sites with no feed get an AI page scan that can only choose links that actually exist on the page.
+- **Matching that explains itself.** Every posting is read into required vs. nice-to-have skills, years, level, sponsorship and salary (Gemini on the server, once per posting, grounded in the text; rules as fallback). The fit score weights required skills double, gives half credit for related skills, checks experience years and level from your Vault, blocks postings that won't sponsor if you need it, and uses embeddings to spot similar work. Alert emails list your strong areas (with proof), what you're lacking, and which projects to use. "Not interested" feedback tunes future matches.
 - **Honest resume tailoring.** Your Project Vault holds your real experience as structured records.
   - For each job, Earlybird extracts the JD skills, scores every record in its own AI call, and ranks the records in code.
   - It writes bullets from numbered source lines. Every bullet carries its `source_record_id`.
@@ -33,6 +34,7 @@ One hybrid wrapper powers every on-device-capable feature. It uses `getGenerativ
   - *On-device only:* Gmail classification, which uses `ONLY_ON_DEVICE` with a rule fallback because email must never leave the device.
   - *Cloud only, labeled:* the function-calling chat, because Nano has no tool support. It is disabled in Private mode.
 - **The pipeline is designed around Nano's limits.** Nano is single-turn with roughly 9k tokens of context, so tailoring is many small, single-purpose prompts (one record, one bullet at a time). Each fits on-device and is cheap and fast in the cloud.
+- **Server-side Gemini in Cloud Functions:** the poller reads each new posting once with structured output (cached and shared across users, every skill grounded in the posting text) and embeds postings and Vault records for meaning-based matching. Rules take over if AI is unavailable.
 - **Other Firebase products:**
   - *App Check* with limited-use tokens on AI Logic: reCAPTCHA Enterprise on the web, the debug provider in the extension.
   - *Authentication:* `chrome.identity` → `signInWithCredential` in MV3.

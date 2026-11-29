@@ -55,6 +55,29 @@ getGenerativeModel(getAI(app, { backend: new GoogleAIBackend(), useLimitedUseApp
 | Classify Gmail emails | **On-device only** (`ONLY_ON_DEVICE`), rule fallback | Email content must never leave the device |
 | Ask (function calling) | **Cloud only**, badged "Cloud" | Gemini Nano does not support tools; turned off in Private mode |
 
+## How scanning and matching work
+
+**Scanning.** Each company's official source is read every 2 minutes:
+- Public job-board APIs: Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Recruitee, Workable and Personio. Add a company by name and Earlybird finds its board.
+- Company careers pages without a job system: schema.org `JobPosting` data on the page or on the job pages it links to (only new links are opened).
+- Conditional requests (ETag), so an unchanged feed costs a 304 instead of a full download.
+
+**Reading each posting** ([`shared/src/posting.ts`](shared/src/posting.ts)). Required vs. nice-to-have skills, minimum years, degree, level, visa sponsorship, remote/hybrid/on-site and salary. Rules do this everywhere for free. On the server, **Gemini reads each new posting once** (cached, shared by every user following that company), and every skill it returns must appear in the posting text.
+
+**Matching** ([`shared/src/fit.ts`](shared/src/fit.ts)):
+
+| Signal | How |
+|---|---|
+| Role | Title must match a target role **or a synonym** (SDE, Member of Technical Staff, Backend Developer, ...); seniority and "never show" words exclude titles |
+| Skills | Required skills count double, nice-to-have once; a **related skill** (MySQL for PostgreSQL) earns half credit |
+| Experience | Years from your Vault's experience records (overlaps merged) vs. the posting's minimum |
+| Level | Intern / entry / mid / senior posting vs. your level |
+| Sponsorship | If you need it and the posting says it doesn't sponsor, the job is flagged and never emailed |
+| Similar work | Gemini embeddings compare each Vault record to the posting, so related work without shared keywords still counts |
+| Feedback | "Not interested" with a reason; role/level reasons hide those title words from then on |
+
+Cards and emails explain the score: strong areas (with the project that proves each), close matches, what you're lacking, what needs proof, and which projects to put on your resume.
+
 ## Honesty guarantees (in code, not just in the prompt)
 
 [`shared/src/honesty.ts`](shared/src/honesty.ts) (unit tested):
