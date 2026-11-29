@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { detectFromUrl, formatAgo, parseList, parseUrlList, quickFit, splitUrlsAndNames, type RadarFilters, type VaultRecord } from "@earlybird/shared";
 import { useVault } from "../data/vault";
-import { loadProfile } from "../data/profile";
+import { excludeTitleWord, loadProfile } from "../data/profile";
+import type { FitUser, QuickFit } from "@earlybird/shared";
 import {
   addCompanies,
   applyPlan,
@@ -29,15 +30,17 @@ import { Card, Empty, ErrorNote, Spinner, Toggle } from "./common";
 import { useNav } from "./nav";
 
 /** The user's Vault + declared skills, for per-job fit on cards (same calculation as the alert email). */
-const FitContext = createContext<{ records: VaultRecord[]; skills: string[] }>({ records: [], skills: [] });
+const FitContext = createContext<{ records: VaultRecord[]; user: FitUser }>({ records: [], user: { skills: [] } });
 
 export function Radar() {
   const vault = useVault();
-  const [skills, setSkills] = useState<string[]>([]);
+  const [user, setUser] = useState<FitUser>({ skills: [] });
   useEffect(() => {
-    loadProfile().then((p) => setSkills(p.skills)).catch(() => {});
+    loadProfile()
+      .then((p) => setUser({ skills: p.skills, seniority: p.seniority, needsSponsorship: p.needsSponsorship }))
+      .catch(() => {});
   }, []);
-  const fitData = useMemo(() => ({ records: vault.items, skills }), [vault.items, skills]);
+  const fitData = useMemo(() => ({ records: vault.items, user }), [vault.items, user]);
 
   const companies = useCompanies();
   const jobs = useJobs();
@@ -193,7 +196,8 @@ function JobCard({ job, highlight }: { job: Job; highlight?: boolean }) {
   const [error, setError] = useState<unknown>(null);
   const now = Date.now();
   const fitData = useContext(FitContext);
-  const fit = useMemo(() => (fitData.records.length ? quickFit(job, fitData.records, fitData.skills) : null), [job, fitData]);
+  const fit = useMemo(() => quickFit(job, fitData.records, fitData.user), [job, fitData]);
+  const [why, setWhy] = useState(false);
 
   async function track(status: "found" | "applied") {
     setStage("saving");
@@ -226,16 +230,7 @@ function JobCard({ job, highlight }: { job: Job; highlight?: boolean }) {
         {job.source === "ai-scan" && <span className="chip chip--quiet">found by AI page scan</span>}
         {job.notifiedAt && <span className="muted">· emailed</span>}
       </div>
-      {fit && fit.matchPct !== null && (
-        <div className="fit-line">
-          <strong className={fit.matchPct >= 60 ? "ok-text" : fit.matchPct >= 30 ? "warn-text" : "bad"}>{fit.matchPct}% match</strong>
-          {fit.strengths.length > 0 && <span className="muted"> · strong: {fit.strengths.slice(0, 4).map((s) => s.skill).join(", ")}</span>}
-          {fit.missing.length > 0 && <span className="muted"> · lacking: {fit.missing.slice(0, 4).join(", ")}</span>}
-          {fit.unproven.length > 0 && <span className="muted"> · needs proof: {fit.unproven.slice(0, 3).join(", ")}</span>}
-          {fit.yearsRequired !== null && <span className="muted"> · asks {fit.yearsRequired}+ yrs</span>}
-          {fit.topRecords.length > 0 && <span className="muted"> · use {fit.topRecords.map((r) => r.title).join(", ")}</span>}
-        </div>
-      )}
+      {fitData.records.length > 0 && <FitSummary fit={fit} open={why} onToggle={() => setWhy(!why)} />}
 
       {stage === "confirm" ? (
         <div className="confirm" role="group" aria-label="Confirm application">
@@ -272,14 +267,138 @@ function JobCard({ job, highlight }: { job: Job; highlight?: boolean }) {
           <button className="btn btn--sm" onClick={() => track("found")} disabled={stage === "saving"}>
             Track
           </button>
-          <button className="btn btn--ghost btn--sm" onClick={() => dismissJob(job.id).catch(setError)} aria-label={`Dismiss ${job.title}`}>
-            Dismiss
-          </button>
+          <NotInterested job={job} onError={setError} />
         </div>
       )}
       {error ? <ErrorNote error={error} /> : null}
     </li>
   );
+}
+
+const pctClass = (n: number) => (n >= 60 ? "ok-text" : n >= 30 ? "warn-text" : "bad");
+const CHECK_ICON = { good: "✓", warn: "!", bad: "✕", info: "·" } as const;
+
+/** One line of fit on the card, expandable to the full "why". Same numbers as the alert email. */
+function FitSummary({ fit, open, onToggle }: { fit: QuickFit; open: boolean; onToggle: () => void }) {
+  if (fit.overallPct === null && !fit.checks.length) return null;
+  return (
+    <div className="fit">
+      <button className="fit__line link-btn" onClick={onToggle} aria-expanded={open}>
+        {fit.blocked ? (
+          <strong className="bad">✕ {fit.blocked}</strong>
+        ) : fit.overallPct !== null ? (
+          <strong className={pctClass(fit.overallPct)}>{fit.overallPct}% fit</strong>
+        ) : null}
+        {fit.strengths.length > 0 && <span className="muted"> · strong: {fit.strengths.slice(0, 3).map((s) => s.skill).join(", ")}</span>}
+        {fit.missing.length > 0 && <span className="muted"> · lacking: {fit.missing.slice(0, 3).join(", ")}</span>}
+        <span className="fit__why"> {open ? "hide" : "why?"}</span>
+      </button>
+      {open && (
+        <div className="fit__detail">
+          <ul className="fit__checks">
+            {fit.checks.map((c) => (
+              <li key={c.label} className={`fit__check fit__check--${c.status}`}>
+                <span aria-hidden>{CHECK_ICON[c.status]}</span> <strong>{c.label}</strong> {c.detail}
+              </li>
+            ))}
+          </ul>
+          {fit.required.length > 0 && (
+            <p className="small">
+              <span className="muted">Required: </span>
+              {fit.required.map((s) => (
+                <span key={s} className={`chip ${fit.covered.includes(s) ? "chip--ok" : fit.related.some((r) => r.skill === s) ? "chip--warn" : "chip--bad"}`}>{s}</span>
+              ))}
+            </p>
+          )}
+          {fit.preferred.length > 0 && (
+            <p className="small">
+              <span className="muted">Nice to have: </span>
+              {fit.preferred.map((s) => (
+                <span key={s} className={`chip ${fit.covered.includes(s) ? "chip--ok" : fit.related.some((r) => r.skill === s) ? "chip--warn" : "chip--quiet"}`}>{s}</span>
+              ))}
+            </p>
+          )}
+          {fit.strengths.length > 0 && (
+            <p className="small"><span className="muted">Strong areas: </span>{fit.strengths.map((s) => `${s.skill}${s.proof.length ? ` (${s.proof.join(", ")})` : ""}`).join("; ")}</p>
+          )}
+          {fit.related.length > 0 && (
+            <p className="small"><span className="muted">Close: </span>{fit.related.map((r) => `${r.skill} (you know ${r.via})`).join("; ")}</p>
+          )}
+          {fit.missing.length > 0 && <p className="small"><span className="muted">Lacking: </span>{fit.missing.join(", ")}</p>}
+          {fit.unproven.length > 0 && <p className="small"><span className="muted">Needs proof in your Vault: </span>{fit.unproven.join(", ")}</p>}
+          {fit.topRecords.length > 0 && <p className="small"><span className="muted">Put on your resume: </span>{fit.topRecords.map((r) => r.title).join(", ")}</p>}
+          <p className="small muted">Read by {fit.analysis.source === "ai" ? "AI (Gemini) on the server" : "rules"} from the posting.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const REASONS: { id: NonNullable<Job["dismissReason"]>; label: string }[] = [
+  { id: "role", label: "Wrong role" },
+  { id: "level", label: "Wrong level" },
+  { id: "location", label: "Wrong location" },
+  { id: "skills", label: "Skills don't fit" },
+  { id: "company", label: "Not this company" },
+];
+const STOP = new Set(["and", "or", "the", "of", "for", "in", "at", "to", "a", "an", "with", "&", "-", "remote", "hybrid", "i", "ii", "iii"]);
+
+/** "Not interested" with a reason. Role/level reasons offer to hide similar titles from now on. */
+function NotInterested({ job, onError }: { job: Job; onError: (e: unknown) => void }) {
+  const { go } = useNav();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<Job["dismissReason"]>(null);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const words = [...new Set(job.title.toLowerCase().replace(/[(),/|:]+/g, " ").split(/s+/).filter((w) => w.length > 2 && !STOP.has(w)))].slice(0, 6);
+
+  async function pick(r: NonNullable<Job["dismissReason"]>) {
+    setReason(r);
+    try {
+      // Role/level: keep the card until the user picks words to hide (or just hides this one).
+      if (r !== "role" && r !== "level") await dismissJob(job.id, r, 1500);
+    } catch (e) {
+      onError(e);
+    }
+  }
+
+  if (!open)
+    return (
+      <button className="btn btn--ghost btn--sm" onClick={() => setOpen(true)} aria-label={`Not interested in ${job.title}`}>
+        Not interested
+      </button>
+    );
+  if (!reason)
+    return (
+      <span className="reasons" role="group" aria-label="Why not?">
+        {REASONS.map((r) => (
+          <button key={r.id} className="chip chip--btn" onClick={() => pick(r.id)}>
+            {r.label}
+          </button>
+        ))}
+      </span>
+    );
+  if (reason === "role" || reason === "level")
+    return (
+      <span className="reasons small">
+        Hide titles with:{" "}
+        {words.map((w) => (
+          <button
+            key={w}
+            className="chip chip--btn"
+            disabled={hidden.includes(w)}
+            onClick={() => excludeTitleWord(w).then(() => setHidden([...hidden, w])).catch(onError)}
+          >
+            {hidden.includes(w) ? `✓ ${w}` : w}
+          </button>
+        ))}
+        <button className="btn btn--ghost btn--sm" onClick={() => dismissJob(job.id, reason).catch(onError)}>
+          {hidden.length ? "Done" : "Just hide this one"}
+        </button>
+      </span>
+    );
+  if (reason === "location") return <span className="small muted">Hidden. <button className="link-btn" onClick={() => go("profile")}>Set your locations</button></span>;
+  if (reason === "skills") return <span className="small muted">Hidden. <button className="link-btn" onClick={() => go("profile")}>Raise your minimum match</button></span>;
+  return <span className="small muted">Hidden. You can stop watching {job.company} in the company list below.</span>;
 }
 
 function FocusedJob({ job }: { job: Job }) {
@@ -295,7 +414,17 @@ function FocusedJob({ job }: { job: Job }) {
 
 // ---------------- companies ----------------
 
-const ATS_LABEL: Record<string, string> = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", workday: "Workday", custom: "No feed · AI scan" };
+const ATS_LABEL: Record<string, string> = {
+  greenhouse: "Greenhouse",
+  lever: "Lever",
+  ashby: "Ashby",
+  workday: "Workday",
+  smartrecruiters: "SmartRecruiters",
+  recruitee: "Recruitee",
+  workable: "Workable",
+  personio: "Personio",
+  custom: "Careers page",
+};
 
 function Companies({ companies, loading, filters }: { companies: Company[]; loading: boolean; filters: RadarFilters | null }) {
   const [baselining, setBaselining] = useState(false);

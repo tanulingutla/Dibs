@@ -111,7 +111,7 @@ export async function saveRadarSettings(s: RadarSettings): Promise<void> {
 export const browserFetchJson: FetchJson = async (req) => {
   const res = await fetch(req.url, { method: req.method, body: req.body, headers: req.headers });
   if (!res.ok) throw new Error(`HTTP ${res.status} from ${new URL(req.url).host}`);
-  return res.json();
+  return req.text ? res.text() : res.json();
 };
 
 /** Ask for permission to read these origins (extension only). Must run inside a click handler. */
@@ -282,8 +282,10 @@ export async function checkNow(companies: Company[], filters: RadarFilters, opts
 
 // ---------------- jobs ----------------
 
-export async function dismissJob(id: string) {
-  await updateDoc(doc(jobsCol(), id), { dismissed: true });
+/** Hide a job, remembering why. Delay lets the card show its follow-up before disappearing. */
+export async function dismissJob(id: string, reason: JobDoc["dismissReason"] = null, delayMs = 0) {
+  if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+  await updateDoc(doc(jobsCol(), id), { dismissed: true, dismissReason: reason });
 }
 
 export async function getJob(id: string): Promise<Job | null> {

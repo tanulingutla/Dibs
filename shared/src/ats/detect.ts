@@ -15,6 +15,11 @@ const URL_RULES: { re: RegExp; build: (m: RegExpMatchArray) => AtsRef }[] = [
   { re: new RegExp(`jobs(?:\\.eu)?\\.lever\\.co/${TOKEN}`, "i"), build: (m) => ({ kind: "lever", token: m[1] }) },
   { re: new RegExp(`api\\.ashbyhq\\.com/posting-api/job-board/${TOKEN}`, "i"), build: (m) => ({ kind: "ashby", token: m[1] }) },
   { re: new RegExp(`jobs\\.ashbyhq\\.com/${TOKEN}`, "i"), build: (m) => ({ kind: "ashby", token: m[1] }) },
+  { re: new RegExp(`api\\.smartrecruiters\\.com/v1/companies/${TOKEN}`, "i"), build: (m) => ({ kind: "smartrecruiters", token: m[1] }) },
+  { re: new RegExp(`(?:jobs|careers)\\.smartrecruiters\\.com/${TOKEN}`, "i"), build: (m) => ({ kind: "smartrecruiters", token: m[1] }) },
+  { re: /\/\/([a-z0-9-]+)\.jobs\.personio\.(?:de|com)/i, build: (m) => ({ kind: "personio", token: m[1].toLowerCase() }) },
+  { re: /\/\/([a-z0-9-]+)\.recruitee\.com/i, build: (m) => ({ kind: "recruitee", token: m[1].toLowerCase() }) },
+  { re: new RegExp(`apply\\.workable\\.com/(?:api/v\\d/(?:widget/)?accounts/)?${TOKEN}`, "i"), build: (m) => ({ kind: "workable", token: m[1] }) },
   {
     // https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/...  or /wday/cxs/nvidia/Site/jobs
     re: /([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com\/(?:wday\/cxs\/[a-z0-9-]+\/)?(?:[a-z]{2}-[A-Z]{2}\/)?([A-Za-z0-9_-]+)/i,
@@ -22,7 +27,7 @@ const URL_RULES: { re: RegExp; build: (m: RegExpMatchArray) => AtsRef }[] = [
   },
 ];
 
-const IGNORED_TOKENS = new Set(["embed", "jobs", "v1", "api", "js", "static", "assets", "wday", "job"]);
+const IGNORED_TOKENS = new Set(["embed", "jobs", "v1", "api", "js", "static", "assets", "wday", "job", "j"]);
 
 export function detectFromUrl(url: string): AtsRef | null {
   for (const rule of URL_RULES) {

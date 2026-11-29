@@ -1,0 +1,189 @@
+import { describe, expect, it } from "vitest";
+import { analyzePosting, degree, levelFromTitle, salary, sponsorship, workplace } from "./posting";
+import { experienceYears, passesMinMatch, quickFit } from "./fit";
+import { evidenceFor, relatedSkills } from "./skills";
+import { expandRoles } from "./ats/roles";
+import { matchesFilters } from "./ats/match";
+import { recruitee, smartrecruiters, workable } from "./ats/adapters";
+import { detectFromUrl } from "./ats/detect";
+import type { VaultRecord } from "./honesty";
+import srFixture from "./ats/fixtures/smartrecruiters-boschgroup.json";
+import rcFixture from "./ats/fixtures/recruitee-bunq.json";
+import wkFixture from "./ats/fixtures/workable-huggingface.json";
+
+const rec = (id: string, over: Partial<VaultRecord> = {}): VaultRecord => ({
+  id, kind: "project", title: id, org: "", location: "", start: "2025", end: "2025",
+  stack: [], responsibilities: [], outcomes: [], links: [], summary: "", updatedAt: 0, ...over,
+});
+
+const POSTING = `About the role
+You will build APIs for our payments platform.
+
+Requirements
+- 2+ years of professional experience with Python or Java
+- Strong SQL and PostgreSQL skills
+- Bachelor's degree in Computer Science or related field
+
+Nice to have
+- Kafka
+- Experience with Kubernetes
+
+Benefits
+- Docker swag
+Salary: $120,000 - $150,000 per year. We are unable to sponsor visas for this role. This is a hybrid role in NYC.`;
+
+describe("analyzePosting", () => {
+  const a = analyzePosting({ title: "Software Engineer II", location: "New York", description: POSTING });
+  it("separates required from preferred and ignores benefits", () => {
+    expect(a.required.map((s) => s.toLowerCase())).toEqual(expect.arrayContaining(["python", "java", "postgresql"]));
+    expect(a.preferred.map((s) => s.toLowerCase())).toEqual(expect.arrayContaining(["kafka", "kubernetes"]));
+    expect([...a.required, ...a.preferred].map((s) => s.toLowerCase())).not.toContain("docker");
+  });
+  it("reads years, degree, level, salary, sponsorship and setup", () => {
+    expect(a.yearsMin).toBe(2);
+    expect(a.degree).toBe("bachelor");
+    expect(a.level).toBe("mid");
+    expect(a.salary).toEqual({ min: 120000, max: 150000, currency: "USD", period: "year" });
+    expect(a.sponsorship).toBe("no");
+    expect(a.workplace).toBe("hybrid");
+  });
+  it("handles inline 'is a plus' within one paragraph", () => {
+    const b = analyzePosting({ title: "Engineer", description: "You will build React apps on PostgreSQL. Experience with Docker is a plus." });
+    expect(b.required.map((s) => s.toLowerCase())).toEqual(["react", "postgresql"]);
+    expect(b.preferred.map((s) => s.toLowerCase())).toEqual(["docker"]);
+  });
+  it("detail parsers", () => {
+    expect(sponsorship("Visa sponsorship is available for this role.")).toBe("yes");
+    expect(sponsorship("Candidates must be authorized to work without sponsorship.")).toBe("no");
+    expect(sponsorship("Great team.")).toBeNull();
+    expect(salary("$45 - $55 per hour")).toEqual({ min: 45, max: 55, currency: "USD", period: "hour" });
+    expect(salary("£60k–£75k")).toEqual({ min: 60000, max: 75000, currency: "GBP", period: "year" });
+    expect(salary("401k match")).toBeNull();
+    expect(degree("MS or PhD preferred")).toBe("master");
+    expect(levelFromTitle("Software Engineering Intern, Summer 2027")).toBe("intern");
+    expect(levelFromTitle("New Grad Software Engineer")).toBe("entry");
+    expect(levelFromTitle("Senior Backend Engineer")).toBe("senior");
+    expect(levelFromTitle("Engineering Manager")).toBe("lead");
+    expect(workplace("Engineer (Remote)", "", "")).toBe("remote");
+  });
+});
+
+describe("role synonyms", () => {
+  it("expands a role into its family", () => {
+    const r = expandRoles(["software engineer"]);
+    expect(r).toEqual(expect.arrayContaining(["sde", "member of technical staff", "backend developer"]));
+    expect(expandRoles(["engineer"])).toEqual(["engineer"]);
+  });
+  it("matches synonym titles", () => {
+    const f = { titleKeywords: ["software engineer"], excludeKeywords: ["senior"], locations: [] };
+    const j = (title: string) => ({ title, location: "", remote: false });
+    expect(matchesFilters(j("SDE I, Payments"), f)).toBe(true);
+    expect(matchesFilters(j("Member of Technical Staff"), f)).toBe(true);
+    expect(matchesFilters(j("Software Engineering Intern"), f)).toBe(true);
+    expect(matchesFilters(j("Senior SDE"), f)).toBe(false);
+    expect(matchesFilters(j("Account Executive"), f)).toBe(false);
+  });
+});
+
+describe("related skills", () => {
+  it("gives half credit through the skill graph", () => {
+    expect(relatedSkills("PostgreSQL")).toContain("mysql");
+    const e = evidenceFor("PostgreSQL", [rec("Shop", { stack: ["MySQL"] })]);
+    expect(e).toEqual({ skill: "PostgreSQL", kind: "related", via: "MySQL", proof: ["Shop"] });
+  });
+});
+
+describe("overall fit", () => {
+  const records = [
+    rec("API intern", { kind: "experience", start: "2025-06", end: "2025-08", stack: ["Python", "MySQL"] }),
+    rec("Ride app", { stack: ["Java", "Kafka"] }),
+  ];
+  it("weights required skills, partial credit, experience and level", () => {
+    const f = quickFit({ title: "Software Engineer II", description: POSTING }, records, { skills: [], seniority: "entry" });
+    expect(f.covered.map((s) => s.toLowerCase())).toEqual(expect.arrayContaining(["python", "java", "kafka"]));
+    expect(f.related.map((r) => r.skill.toLowerCase())).toEqual(expect.arrayContaining(["postgresql"]));
+    expect(f.checks.find((c) => c.label === "Experience")?.status).toBe("bad");
+    expect(f.checks.find((c) => c.label === "Level")?.status).toBe("warn");
+    expect(f.overallPct).toBeGreaterThan(0);
+    expect(f.overallPct!).toBeLessThan(f.matchPct!);
+  });
+  it("blocks when sponsorship is needed but not offered", () => {
+    const f = quickFit({ title: "Software Engineer II", description: POSTING }, records, { skills: [], needsSponsorship: true });
+    expect(f.blocked).toMatch(/sponsor/);
+    expect(f.overallPct).toBe(0);
+    expect(passesMinMatch(f, 0)).toBe(false);
+  });
+  it("counts experience years with overlaps merged", () => {
+    const y = experienceYears(
+      [
+        rec("a", { kind: "experience", start: "2024-01", end: "2024-12" }),
+        rec("b", { kind: "experience", start: "2024-06", end: "2025-05" }),
+        rec("p", { kind: "project", start: "2020", end: "2025" }),
+      ],
+      Date.UTC(2026, 0, 1),
+    );
+    expect(y).toBe(1.4);
+  });
+});
+
+describe("new job systems", () => {
+  it("parses SmartRecruiters, Recruitee and Workable feeds", () => {
+    const sr = smartrecruiters.parse(srFixture, { kind: "smartrecruiters", token: "BoschGroup" }, 0, 0);
+    expect(sr.jobs.length).toBe(2);
+    expect(sr.jobs[0].url).toMatch(/^https:\/\/jobs\.smartrecruiters\.com\/BoschGroup\//);
+    expect(sr.nextPage).toBeUndefined();
+    const rc = recruitee.parse(rcFixture, { kind: "recruitee", token: "bunq" }, 0, 0);
+    expect(rc.jobs[0].postedAt).toBeGreaterThan(0);
+    expect(rc.jobs[0].description.length).toBeGreaterThan(100);
+    const wk = workable.parse(wkFixture, { kind: "workable", token: "huggingface" }, 0, 0);
+    expect(wk.jobs[0].applyUrl).toMatch(/apply\.workable\.com\/j\/\w+\/apply/);
+    expect(wk.jobs[0].postedAtPrecision).toBe("day");
+  });
+  it("detects them from URLs", () => {
+    expect(detectFromUrl("https://jobs.smartrecruiters.com/Visa/123")).toEqual({ kind: "smartrecruiters", token: "Visa" });
+    expect(detectFromUrl("https://bunq.recruitee.com/o/x")).toEqual({ kind: "recruitee", token: "bunq" });
+    expect(detectFromUrl("https://apply.workable.com/j/81B46579FE")).toBeNull();
+    expect(detectFromUrl("https://apply.workable.com/huggingface/")).toEqual({ kind: "workable", token: "huggingface" });
+  });
+});
+
+import { readFileSync } from "node:fs";
+import { personio } from "./ats/adapters";
+import { jobLinks, jobsFromJsonLd } from "./ats/jsonld";
+
+describe("Personio XML feed", () => {
+  it("parses positions with descriptions and offices", () => {
+    const xml = readFileSync(new URL("./ats/fixtures/personio-personio.xml", import.meta.url), "utf8");
+    const { jobs } = personio.parse(xml, { kind: "personio", token: "personio" }, 0, 0);
+    expect(jobs.length).toBe(2);
+    expect(jobs[0].url).toMatch(/^https:\/\/personio\.jobs\.personio\.de\/job\/\d+$/);
+    expect(jobs[0].postedAt).toBeGreaterThan(0);
+    expect(jobs[0].location.length).toBeGreaterThan(0);
+  });
+});
+
+describe("careers pages (schema.org JobPosting)", () => {
+  const page = `<html><head><script type="application/ld+json">
+    {"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"Acme"},
+      {"@type":"JobPosting","title":"Backend Engineer &amp; API","datePosted":"2026-11-28T10:00:00Z","identifier":{"value":"A-17"},
+       "url":"/careers/backend-engineer-a17","jobLocation":{"address":{"addressLocality":"Austin","addressRegion":"TX","addressCountry":"US"}},
+       "description":"<p>Build services in <b>Go</b> and PostgreSQL.</p>"}]}
+  </script><script type="application/ld+json">{ broken json </script></head></html>`;
+  it("reads postings embedded in a page", () => {
+    const [j] = jobsFromJsonLd(page, "https://acme.com/careers");
+    expect(j.title).toBe("Backend Engineer & API");
+    expect(j.externalId).toBe("A-17");
+    expect(j.url).toBe("https://acme.com/careers/backend-engineer-a17");
+    expect(j.location).toBe("Austin, TX, US");
+    expect(j.postedAtPrecision).toBe("exact");
+    expect(j.description).toContain("PostgreSQL");
+  });
+  it("finds links to individual job pages, skipping navigation", () => {
+    const html = `<a href="/jobs/8794741-risk-officer">Risk</a><a href="/jobs/search">Search</a><a href="https://other.com/jobs/1234">x</a>
+      <a href="/careers/life">Life</a><a href="/jobs/senior-data-platform-engineer">Data</a><a href="/about">About</a>`;
+    expect(jobLinks(html, "https://jobs.lunar.app/jobs")).toEqual([
+      "https://jobs.lunar.app/jobs/8794741-risk-officer",
+      "https://jobs.lunar.app/jobs/senior-data-platform-engineer",
+    ]);
+  });
+});

@@ -46,7 +46,7 @@ describe("quickFit", () => {
     expect(f.covered.map((s) => s.toLowerCase())).toEqual(expect.arrayContaining(["react", "typescript", "postgresql", "docker"]));
     expect(f.missing).toEqual([]);
     expect(f.unproven.map((s) => s.toLowerCase())).toEqual(["kafka"]);
-    expect(f.matchPct).toBe(80);
+    expect(f.matchPct).toBe(78); // Docker is "a plus": preferred, counts once; required skills count twice
   });
 
   it("reports gaps when the vault is empty", () => {

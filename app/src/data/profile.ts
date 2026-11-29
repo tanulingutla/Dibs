@@ -36,13 +36,27 @@ export async function saveProfile(p: UserProfile & { notify: boolean; notifyEmai
     seniority: p.seniority,
     skills: clean(p.skills, 100),
     minMatch: [0, 30, 50, 70].includes(p.minMatch) ? p.minMatch : 0,
+    needsSponsorship: !!p.needsSponsorship,
+    excludeTitles: clean((p.excludeTitles ?? []).map((t) => t.toLowerCase())),
   };
-  const filters: RadarFilters = {
+  const filters = filtersFor(profile);
+  await setDoc(userDoc(), { profile, filters, notify: p.notify, notifyEmail: p.notifyEmail.trim() }, { merge: true });
+}
+
+export function filtersFor(profile: UserProfile): RadarFilters {
+  return {
     titleKeywords: profile.targetRoles.map((r) => r.toLowerCase()),
     locations: profile.locations,
-    excludeKeywords: SENIORITY_EXCLUDES[profile.seniority],
+    excludeKeywords: [...new Set([...SENIORITY_EXCLUDES[profile.seniority], ...(profile.excludeTitles ?? [])])],
   };
-  await setDoc(userDoc(), { profile, filters, notify: p.notify, notifyEmail: p.notifyEmail.trim() }, { merge: true });
+}
+
+/** Feedback from "Not interested": never show titles with this word again. */
+export async function excludeTitleWord(word: string): Promise<void> {
+  const p = await loadProfile();
+  const w = word.trim().toLowerCase();
+  if (!w || p.excludeTitles.includes(w)) return;
+  await saveProfile({ ...p, excludeTitles: [...p.excludeTitles, w] });
 }
 
 /** True once the user has told us what they're looking for (used to steer first-run users to Profile). */

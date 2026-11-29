@@ -1,4 +1,4 @@
-import type { AtsKind, AtsRef } from "./types";
+import type { AtsRef } from "./types";
 
 /**
  * Find a company's official job board from just its name ("Stripe", "Scale AI").
@@ -28,7 +28,7 @@ export function slugCandidates(name: string): string[] {
 }
 
 export interface ProbeRequest {
-  kind: Exclude<AtsKind, "workday" | "custom">;
+  kind: "greenhouse" | "ashby" | "lever" | "recruitee" | "workable" | "personio";
   slug: string;
   url: string;
   method: "GET" | "HEAD";
@@ -41,12 +41,18 @@ export function probeRequests(slug: string): ProbeRequest[] {
     { kind: "greenhouse", slug, url: `https://boards-api.greenhouse.io/v1/boards/${s}`, method: "GET" },
     { kind: "ashby", slug, url: `https://api.ashbyhq.com/posting-api/job-board/${s}`, method: "HEAD" },
     { kind: "lever", slug, url: `https://api.lever.co/v0/postings/${s}?limit=1&mode=json`, method: "GET" },
+    { kind: "workable", slug, url: `https://apply.workable.com/api/v1/widget/accounts/${s}`, method: "GET" },
+    { kind: "recruitee", slug, url: `https://${s}.recruitee.com/api/offers/`, method: "HEAD" },
+    { kind: "personio", slug, url: `https://${s}.jobs.personio.de/xml`, method: "HEAD" },
   ];
 }
 
 export function boardUrl(kind: ProbeRequest["kind"], slug: string): string {
   if (kind === "greenhouse") return `https://boards.greenhouse.io/${slug}`;
   if (kind === "ashby") return `https://jobs.ashbyhq.com/${slug}`;
+  if (kind === "workable") return `https://apply.workable.com/${slug}/`;
+  if (kind === "recruitee") return `https://${slug}.recruitee.com/`;
+  if (kind === "personio") return `https://${slug}.jobs.personio.de/`;
   return `https://jobs.lever.co/${slug}`;
 }
 
@@ -59,7 +65,7 @@ export interface ResolvedBoard {
 export type Probe = (req: ProbeRequest) => Promise<boolean>;
 
 /**
- * Try every (slug, ATS) pair in parallel; prefer the most literal slug, then Greenhouse > Ashby > Lever.
+ * Try every (slug, ATS) pair in parallel; prefer the most literal slug, then Greenhouse > Ashby > Lever > Workable > Recruitee.
  * Returns null when no official board is found (the user can paste the careers page link instead).
  */
 export async function resolveCompanyByName(

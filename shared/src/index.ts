@@ -7,3 +7,5 @@ export * from "./honesty";
 export * from "./email";
 export * from "./metrics";
 export * from "./fit";
+export * from "./skills";
+export * from "./posting";

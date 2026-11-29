@@ -1,4 +1,5 @@
 import type { NormalizedJob } from "./types";
+import { expandRoles } from "./roles";
 
 export interface RadarFilters {
   /** Any of these must appear in the title (empty = all titles). */
@@ -23,8 +24,17 @@ export function containsTerm(haystack: string, term: string): boolean {
   return !!t && norm(haystack).includes(` ${t} `);
 }
 
+const expandCache = new Map<string, string[]>();
+const expanded = (keywords: string[]) => {
+  const key = keywords.join("|");
+  let v = expandCache.get(key);
+  if (!v) expandCache.set(key, (v = expandRoles(keywords)));
+  return v;
+};
+
 export function matchesFilters(job: Pick<NormalizedJob, "title" | "location" | "remote">, f: RadarFilters): boolean {
-  if (f.titleKeywords.length && !f.titleKeywords.some((k) => containsTerm(job.title, k))) return false;
+  // Role keywords also match their synonyms ("software engineer" -> SDE, Member of Technical Staff, ...).
+  if (f.titleKeywords.length && !expanded(f.titleKeywords).some((k) => containsTerm(job.title, k))) return false;
   if (f.excludeKeywords.some((k) => containsTerm(job.title, k))) return false;
   if (f.locations.length) {
     const ok = f.locations.some((l) => (containsTerm(l, "remote") && job.remote) || containsTerm(job.location, l));

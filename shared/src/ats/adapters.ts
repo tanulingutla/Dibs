@@ -1,4 +1,4 @@
-import { clip, htmlToText } from "./text";
+import { clip, decodeEntities, htmlToText } from "./text";
 import { MAX_DESCRIPTION_CHARS, type Adapter, type AtsKind, type AtsRef, type NormalizedJob } from "./types";
 
 const enc = encodeURIComponent;
@@ -184,13 +184,184 @@ export const workday: Adapter = {
   },
 };
 
-export const ADAPTERS: Partial<Record<AtsKind, Adapter>> = { greenhouse, lever, ashby, workday };
+// ---------------- SmartRecruiters ----------------
+// GET https://api.smartrecruiters.com/v1/companies/{company}/postings?limit=100&offset=N  (no descriptions in the list;
+// GET .../postings/{id} has them; the poller fetches those only for new postings, see detailRequest/parseDetail)
+interface SrPosting {
+  id: string;
+  name: string;
+  releasedDate?: string;
+  location?: { fullLocation?: string; city?: string; remote?: boolean };
+  department?: { label?: string };
+}
+export const SR_PAGE_SIZE = 100;
+export const SR_MAX_PAGES = 3;
+
+export const smartrecruiters: Adapter = {
+  request: (ref, page) => ({
+    url: `https://api.smartrecruiters.com/v1/companies/${enc(ref.token)}/postings?limit=${SR_PAGE_SIZE}&offset=${page * SR_PAGE_SIZE}`,
+    method: "GET",
+  }),
+  parse(json, ref, _now, page) {
+    const data = json as { totalFound?: number; content?: SrPosting[] };
+    const content = data.content ?? [];
+    const jobs = content.map((p): NormalizedJob => {
+      const location = (p.location?.fullLocation ?? p.location?.city ?? "").replace(/,\s*,/g, ",").trim();
+      const url = `https://jobs.smartrecruiters.com/${ref.token}/${p.id}`;
+      return {
+        externalId: p.id,
+        title: p.name.trim(),
+        location,
+        department: p.department?.label ?? "",
+        remote: !!p.location?.remote || isRemote(location, p.name),
+        url,
+        applyUrl: url,
+        postedAt: toMs(p.releasedDate),
+        postedAtPrecision: p.releasedDate ? "exact" : "unknown",
+        description: "",
+      };
+    });
+    const hasMore = (page + 1) * SR_PAGE_SIZE < (data.totalFound ?? 0) && page + 1 < SR_MAX_PAGES && content.length > 0;
+    return { jobs, ...(hasMore ? { nextPage: page + 1 } : {}) };
+  },
+};
+
+/** SmartRecruiters posting detail (job description sections). */
+export function smartrecruitersDetailUrl(ref: AtsRef, externalId: string): string {
+  return `https://api.smartrecruiters.com/v1/companies/${enc(ref.token)}/postings/${enc(externalId)}`;
+}
+export function parseSmartrecruitersDetail(json: unknown): string {
+  const sections = (json as { jobAd?: { sections?: Record<string, { title?: string; text?: string }> } }).jobAd?.sections ?? {};
+  const html = Object.values(sections)
+    .map((s) => `<h3>${s.title ?? ""}</h3>${s.text ?? ""}`)
+    .join("\n");
+  return clip(htmlToText(html), MAX_DESCRIPTION_CHARS);
+}
+
+// ---------------- Recruitee ----------------
+// GET https://{company}.recruitee.com/api/offers/
+interface RecruiteeOffer {
+  id: number;
+  title: string;
+  careers_url: string;
+  careers_apply_url?: string;
+  location?: string;
+  remote?: boolean;
+  department?: string;
+  published_at?: string;
+  created_at?: string;
+  description?: string;
+  requirements?: string;
+}
+const recruiteeTime = (s?: string) => (s ? toMs(s.replace(" UTC", "Z").replace(" ", "T")) : null);
+
+export const recruitee: Adapter = {
+  request: (ref) => ({ url: `https://${enc(ref.token)}.recruitee.com/api/offers/`, method: "GET" }),
+  parse(json) {
+    const jobs = ((json as { offers?: RecruiteeOffer[] }).offers ?? []).map((o): NormalizedJob => {
+      const posted = recruiteeTime(o.published_at) ?? recruiteeTime(o.created_at);
+      const location = o.location ?? "";
+      return {
+        externalId: String(o.id),
+        title: o.title.trim(),
+        location,
+        department: o.department ?? "",
+        remote: !!o.remote || isRemote(location, o.title),
+        url: o.careers_url,
+        applyUrl: o.careers_apply_url || o.careers_url,
+        postedAt: posted,
+        postedAtPrecision: posted ? "exact" : "unknown",
+        description: clip(htmlToText(`${o.description ?? ""}\n${o.requirements ?? ""}`), MAX_DESCRIPTION_CHARS),
+      };
+    });
+    return { jobs };
+  },
+};
+
+// ---------------- Workable ----------------
+// GET https://apply.workable.com/api/v1/widget/accounts/{account}?details=true
+interface WorkableJob {
+  title: string;
+  shortcode: string;
+  url: string;
+  application_url?: string;
+  published_on?: string;
+  telecommuting?: boolean;
+  department?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  description?: string;
+}
+
+export const workable: Adapter = {
+  request: (ref) => ({ url: `https://apply.workable.com/api/v1/widget/accounts/${enc(ref.token)}?details=true`, method: "GET" }),
+  parse(json) {
+    const jobs = ((json as { jobs?: WorkableJob[] }).jobs ?? []).map((j): NormalizedJob => {
+      const location = [j.city, j.state, j.country].filter(Boolean).join(", ");
+      const posted = j.published_on ? toMs(`${j.published_on}T00:00:00Z`) : null;
+      return {
+        externalId: j.shortcode,
+        title: j.title.trim(),
+        location,
+        department: j.department ?? "",
+        remote: !!j.telecommuting || isRemote(location, j.title),
+        url: j.url,
+        applyUrl: j.application_url || j.url,
+        postedAt: posted,
+        postedAtPrecision: posted ? "day" : "unknown",
+        description: clip(htmlToText(j.description ?? ""), MAX_DESCRIPTION_CHARS),
+      };
+    });
+    return { jobs };
+  },
+};
+
+// ---------------- Personio ----------------
+// GET https://{company}.jobs.personio.de/xml?language=en  (XML)
+const xmlTag = (xml: string, tag: string) => xml.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`))?.[1]?.trim() ?? "";
+const cdata = (s: string) => s.replace(/^<!\[CDATA\[/, "").replace(/\]\]>$/, "").trim();
+
+export const personio: Adapter = {
+  request: (ref) => ({ url: `https://${enc(ref.token)}.jobs.personio.de/xml?language=en`, method: "GET", text: true }),
+  parse(xml, ref) {
+    const this_token = ref.token;
+    const positions = String(xml).match(/<position>[\s\S]*?<\/position>/g) ?? [];
+    const jobs = positions.map((p): NormalizedJob => {
+      const id = xmlTag(p, "id");
+      const offices = [xmlTag(p, "office"), ...(p.match(/<additionalOffices>[\s\S]*?<\/additionalOffices>/)?.[0].match(/<office>([^<]*)<\/office>/g) ?? []).map((o) => o.replace(/<\/?office>/g, ""))];
+      const location = [...new Set(offices.map((o) => decodeEntities(o).trim()).filter(Boolean))].join(" · ");
+      const sections = (p.match(/<jobDescription>[\s\S]*?<\/jobDescription>/g) ?? [])
+        .map((d) => `<h3>${xmlTag(d, "name")}</h3>${cdata(xmlTag(d, "value"))}`)
+        .join("\n");
+      const years = xmlTag(p, "yearsOfExperience");
+      const title = decodeEntities(xmlTag(p, "name"));
+      const posted = toMs(xmlTag(p, "createdAt"));
+      const url = `https://${enc(this_token)}.jobs.personio.de/job/${id}`;
+      return {
+        externalId: id,
+        title,
+        location,
+        department: decodeEntities(xmlTag(p, "department")),
+        remote: isRemote(location, title),
+        url,
+        applyUrl: url,
+        postedAt: posted,
+        postedAtPrecision: posted ? "exact" : "unknown",
+        description: clip(htmlToText(decodeEntities(sections)) + (years ? `\n${years} years of experience` : ""), MAX_DESCRIPTION_CHARS),
+      };
+    });
+    return { jobs };
+  },
+};
+
+export const ADAPTERS: Partial<Record<AtsKind, Adapter>> = { greenhouse, lever, ashby, workday, smartrecruiters, recruitee, workable, personio };
 
 export function hasFeed(ref: AtsRef): boolean {
   return ref.kind !== "custom" && !!ADAPTERS[ref.kind] && (ref.kind !== "workday" || (!!ref.host && !!ref.site));
 }
 
-export type FetchJson = (req: { url: string; method: "GET" | "POST"; body?: string; headers?: Record<string, string> }) => Promise<unknown>;
+export type FetchJson = (req: { url: string; method: "GET" | "POST"; body?: string; headers?: Record<string, string>; text?: boolean }) => Promise<unknown>;
 
 /**
  * Fetch every page of a company's feed (Workday capped at WORKDAY_MAX_PAGES), deduped by externalId.

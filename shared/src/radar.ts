@@ -2,6 +2,7 @@ import { feedKey } from "./ats/detect";
 import { formatAgo, jobDocId, matchesFilters, minutesSince, newJobs, type RadarFilters } from "./ats/match";
 import type { AtsRef, NormalizedJob } from "./ats/types";
 import type { QuickFit } from "./fit";
+import { analyzePosting, type PostingAnalysis } from "./posting";
 
 /** users/{uid}/companies/{companyId} */
 export interface CompanyDoc {
@@ -31,6 +32,10 @@ export interface JobDoc extends NormalizedJob {
   firstSeenAt: number;
   notifiedAt: number | null;
   dismissed: boolean;
+  /** Structured reading of the posting (rules at first; the server upgrades it to AI). */
+  analysis?: PostingAnalysis | null;
+  /** Why the user dismissed it (feedback that tunes their filters). */
+  dismissReason?: "role" | "level" | "location" | "skills" | "company" | null;
 }
 
 export interface PollPlan {
@@ -76,6 +81,7 @@ export function planPoll(
       firstSeenAt: now,
       notifiedAt: null,
       dismissed: false,
+      analysis: analyzePosting(j),
     },
   });
 
@@ -183,29 +189,42 @@ function describeAge(job: JobDoc, now: number): string {
 }
 
 const strongList = (f: QuickFit) => f.strengths.slice(0, 6).map((s) => (s.proof.length ? `${s.skill} (${s.proof.join(", ")})` : s.skill));
+const ICON = { good: "✓", warn: "!", bad: "✕", info: "·" } as const;
+const COLOR = { good: "#1f8a5b", warn: "#a86a00", bad: "#b3261e", info: "#555" } as const;
 
 function fitText(f: QuickFit | undefined): string[] {
   if (!f) return [];
   const out: string[] = [];
-  if (f.matchPct !== null) out.push(`  Match: ${f.matchPct}% of the skills in this posting are shown in your experience`);
+  if (f.blocked) out.push(`  ✕ ${f.blocked}`);
+  else if (f.overallPct !== null) out.push(`  Fit: ${f.overallPct}%${f.matchPct !== null ? ` (skills ${f.matchPct}%)` : ""}`);
+  for (const c of f.checks.filter((c) => c.label !== "Skills")) out.push(`  ${ICON[c.status]} ${c.label}: ${c.detail}`);
   if (f.strengths.length) out.push(`  Your strong areas: ${strongList(f).join("; ")}`);
-  if (f.missing.length) out.push(`  Where you're lacking: ${f.missing.slice(0, 6).join(", ")}`);
+  if (f.related.length) out.push(`  Close (related skill): ${f.related.slice(0, 4).map((r) => `${r.skill} (you know ${r.via})`).join("; ")}`);
+  const missReq = f.missing.filter((s) => f.required.includes(s));
+  const missPref = f.missing.filter((s) => !f.required.includes(s));
+  if (missReq.length || missPref.length)
+    out.push(`  Where you're lacking: ${[...missReq, ...missPref.map((s) => `${s} (nice to have)`)].slice(0, 7).join(", ")}`);
   if (f.unproven.length) out.push(`  You list these, but no project shows them yet: ${f.unproven.slice(0, 6).join(", ")}`);
-  if (f.yearsRequired !== null) out.push(`  Asks for ${f.yearsRequired}+ years of experience`);
   if (f.topRecords.length) out.push(`  Put these on your resume: ${f.topRecords.map((r) => r.title).join(", ")}`);
   return out;
 }
 
 function fitHtml(f: QuickFit | undefined): string {
-  if (!f || (!f.skills.length && f.yearsRequired === null)) return "";
+  if (!f || (!f.skills.length && !f.checks.length)) return "";
   const row = (label: string, body: string, color = "#333") =>
     `<tr><td style="font-size:13px;color:#888;padding:3px 10px 3px 0;vertical-align:top;white-space:nowrap">${label}</td><td style="font-size:13px;color:${color};padding:3px 0">${body}</td></tr>`;
   const parts: string[] = [];
-  if (f.matchPct !== null) parts.push(row("Match", `<strong>${f.matchPct}%</strong> of the posting's skills are shown in your experience`));
-  parts.push(row("Strong areas", f.strengths.length ? esc(strongList(f).join("; ")) : "none of this posting's skills are in your Vault yet", f.strengths.length ? "#1f8a5b" : "#333"));
-  if (f.missing.length) parts.push(row("Lacking", esc(f.missing.slice(0, 6).join(", ")), "#b3261e"));
+  if (f.blocked) parts.push(row("Heads up", `<strong>✕ ${esc(f.blocked)}</strong>`, COLOR.bad));
+  else if (f.overallPct !== null)
+    parts.push(row("Fit", `<strong>${f.overallPct}%</strong>${f.matchPct !== null ? ` <span style="color:#888">(skills ${f.matchPct}%; required skills count double)</span>` : ""}`));
+  for (const c of f.checks.filter((c) => c.label !== "Skills")) parts.push(row(c.label, `${ICON[c.status]} ${esc(c.detail)}`, COLOR[c.status]));
+  parts.push(row("Strong areas", f.strengths.length ? esc(strongList(f).join("; ")) : "none of this posting's skills are in your Vault yet", f.strengths.length ? COLOR.good : "#333"));
+  if (f.related.length) parts.push(row("Close", esc(f.related.slice(0, 4).map((r) => `${r.skill} (you know ${r.via})`).join("; ")), COLOR.warn));
+  const missReq = f.missing.filter((s) => f.required.includes(s));
+  const missPref = f.missing.filter((s) => !f.required.includes(s));
+  if (missReq.length) parts.push(row("Lacking", esc(missReq.slice(0, 6).join(", ")), COLOR.bad));
+  if (missPref.length) parts.push(row("Nice to have", esc(missPref.slice(0, 6).join(", "))));
   if (f.unproven.length) parts.push(row("Needs proof", `${esc(f.unproven.slice(0, 6).join(", "))} <span style="color:#888">(you list these, but no project shows them)</span>`));
-  if (f.yearsRequired !== null) parts.push(row("Experience", `asks for ${f.yearsRequired}+ years`));
   if (f.topRecords.length) parts.push(row("Use on resume", f.topRecords.map((r) => `<strong>${esc(r.title)}</strong>`).join(", ")));
   return `<table role="presentation" style="background:#f7f7f4;border-radius:6px;padding:8px 10px;margin:0 0 10px;width:100%">${parts.join("")}</table>`;
 }

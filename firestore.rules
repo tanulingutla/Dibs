@@ -25,7 +25,7 @@ service cloud.firestore {
     }
 
     function validAts(a) {
-      return a == null || (a is map && a.kind in ['greenhouse', 'lever', 'ashby', 'workday', 'custom'] && str(a.token, 2048));
+      return a == null || (a is map && a.kind in ['greenhouse', 'lever', 'ashby', 'workday', 'smartrecruiters', 'recruitee', 'workable', 'personio', 'custom'] && str(a.token, 2048));
     }
 
     function validCompany(d) {
@@ -47,6 +47,7 @@ service cloud.firestore {
         && str(d.location, 500) && str(d.description, 13000)
         && d.source in ['feed', 'ai-scan']
         && d.isNew is bool && d.dismissed is bool
+        && (!('dismissReason' in d) || d.dismissReason == null || d.dismissReason in ['role', 'level', 'location', 'skills', 'company'])
         && nullableNum(d.postedAt) && d.firstSeenAt is number;
     }
 
@@ -73,12 +74,14 @@ service cloud.firestore {
     // What the user is looking for: drives radar filters and job-fit in alert emails.
     function validUserProfile(p) {
       return p is map
-        && p.keys().hasOnly(['targetRoles', 'locations', 'seniority', 'skills', 'minMatch'])
+        && p.keys().hasOnly(['targetRoles', 'locations', 'seniority', 'skills', 'minMatch', 'needsSponsorship', 'excludeTitles'])
         && p.targetRoles is list && p.targetRoles.size() <= 50
         && p.locations is list && p.locations.size() <= 50
         && p.skills is list && p.skills.size() <= 100
         && p.seniority in ['intern', 'entry', 'mid', 'senior', '']
-        && (!('minMatch' in p) || p.minMatch in [0, 30, 50, 70]);
+        && (!('minMatch' in p) || p.minMatch in [0, 30, 50, 70])
+        && (!('needsSponsorship' in p) || p.needsSponsorship is bool)
+        && (!('excludeTitles' in p) || (p.excludeTitles is list && p.excludeTitles.size() <= 50));
     }
 
     // Profile: email, display name, radar filters, resume header. Only the owner.
@@ -111,10 +114,11 @@ service cloud.firestore {
           && request.resource.data.gaps is list && request.resource.data.gaps.size() <= 20;
       }
 
-      // Gmail sync state: processed message ids + last sync time only (never email content).
-      match /private/gmail {
+      // Private per-user state. "gmail": processed message ids + last sync time only (never email content).
+      // "embeddings": Vault vectors written by the server. Owner can read/delete (and list, for "delete my data").
+      match /private/{docId} {
         allow read, delete: if isOwner(uid);
-        allow create, update: if isOwner(uid)
+        allow create, update: if isOwner(uid) && docId == 'gmail'
           && request.resource.data.keys().hasOnly(['processedIds', 'lastSyncAt'])
           && request.resource.data.processedIds is list && request.resource.data.processedIds.size() <= 2000;
       }

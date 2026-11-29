@@ -1,4 +1,4 @@
-export type AtsKind = "greenhouse" | "lever" | "ashby" | "workday" | "custom";
+export type AtsKind = "greenhouse" | "lever" | "ashby" | "workday" | "smartrecruiters" | "recruitee" | "workable" | "personio" | "custom";
 
 /** Where a company's jobs come from. `custom` = no public feed; scanned with the AI page fallback. */
 export interface AtsRef {
@@ -35,6 +35,8 @@ export interface FeedRequest {
   method: "GET" | "POST";
   body?: string;
   headers?: Record<string, string>;
+  /** Return the body as text instead of parsing JSON (XML feeds). */
+  text?: boolean;
 }
 
 export interface FeedPage {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { parseList, SENIORITY_EXCLUDES, type UserProfile } from "@earlybird/shared";
+import { expandRoles, parseList, roleFamiliesFor, SENIORITY_EXCLUDES, type UserProfile } from "@earlybird/shared";
 import { loadProfile, saveProfile } from "../data/profile";
 import { useVault } from "../data/vault";
 import { useCompanies } from "../data/radar";
@@ -27,6 +27,7 @@ export function Profile() {
   const [roles, setRoles] = useState("");
   const [locations, setLocations] = useState("");
   const [skills, setSkills] = useState("");
+  const [excludes, setExcludes] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -39,6 +40,7 @@ export function Profile() {
         setRoles(x.targetRoles.join(", "));
         setLocations(x.locations.join(", "));
         setSkills(x.skills.join(", "));
+        setExcludes((x.excludeTitles ?? []).join(", "));
       })
       .catch(setError);
   }, []);
@@ -63,7 +65,7 @@ export function Profile() {
     setError(null);
     setSaved(false);
     try {
-      const next: FullProfile = { ...p, targetRoles: roleList, locations: parseList(locations), skills: parseList(skills) };
+      const next: FullProfile = { ...p, targetRoles: roleList, locations: parseList(locations), skills: parseList(skills), excludeTitles: parseList(excludes) };
       await saveProfile(next);
       setP(next);
       setSaved(true);
@@ -103,7 +105,13 @@ export function Profile() {
               onChange={(e) => setRoles(e.target.value)}
               placeholder="software engineer, backend engineer, data scientist"
             />
-            <span className="small muted">A job matches when its title contains any of these. Shorter terms ("engineer") match more.</span>
+            <span className="small muted">
+              A job matches when its title contains any of these or a common synonym
+              {roleFamiliesFor(roleList).length > 0 && (
+                <> (also matching {expandRoles(roleList).filter((r) => !roleList.map((x) => x.toLowerCase()).includes(r)).slice(0, 6).join(", ")}…)</>
+              )}
+              .
+            </span>
           </label>
           <div className="field">
             <span>Level</span>
@@ -119,6 +127,11 @@ export function Profile() {
             )}
           </div>
           <label className="field">
+            <span>Never show titles containing (comma separated)</span>
+            <input className="input" value={excludes} onChange={(e) => setExcludes(e.target.value)} placeholder="frontend, sales, contract" />
+            <span className="small muted">"Not interested" on a job can add words here for you.</span>
+          </label>
+          <label className="field">
             <span>Locations (comma separated; leave empty for anywhere)</span>
             <input className="input" value={locations} onChange={(e) => setLocations(e.target.value)} placeholder="Remote, New York, San Francisco" />
           </label>
@@ -130,6 +143,14 @@ export function Profile() {
             </span>
           </label>
           <div className="field">
+            <span>Work authorization</span>
+            <Toggle
+              checked={!!p.needsSponsorship}
+              onChange={(v) => setP({ ...p, needsSponsorship: v })}
+              label="I need visa sponsorship (skip postings that say they don't sponsor)"
+            />
+          </div>
+          <div className="field">
             <span>Only email me roles where I match at least</span>
             <div className="seg" role="group" aria-label="Minimum skill match">
               {[0, 30, 50, 70].map((m) => (
@@ -139,8 +160,8 @@ export function Profile() {
               ))}
             </div>
             <span className="small muted">
-              Match = how many of the skills in a posting your projects and experience actually show. Every email lists your strong
-              areas and what you're lacking for each role.
+              Match combines skills (required ones count double, related skills half), years of experience and level. Every email
+              lists your strong areas and what you're lacking for each role.
             </span>
           </div>
           <div className="field">
