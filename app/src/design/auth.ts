@@ -7,7 +7,8 @@ export interface User {
 export type Auth = { currentUser: User | null };
 
 const user: User = { uid: "design-user", email: "alex.rivera@example.com", displayName: "Alex Rivera" };
-const auth: Auth = { currentUser: user };
+// "?signedout" in the URL previews the sign-in screen.
+const auth: Auth = { currentUser: typeof location !== "undefined" && new URLSearchParams(location.search).has("signedout") ? null : user };
 
 export const getAuth = () => auth;
 export function onAuthStateChanged(_a: Auth, cb: (u: User | null) => void) {

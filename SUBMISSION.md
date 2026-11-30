@@ -77,7 +77,7 @@ Chrome Web Store release with production App Check, more ATS adapters (SmartRecr
 
 *How well is it built, and how effectively does it use Firebase AI Logic hybrid inference?*
 
-- **Hybrid inference drives the product, not a single demo call.** Seven AI tasks run on-device first. One task is forced on-device (Gmail). One is cloud-only and labeled as such (function calling), each because of a stated constraint. Mode selection follows the documented `InferenceMode` options, and Private mode flips everything to `ONLY_ON_DEVICE`.
+- **Hybrid inference runs through the whole product.** Seven AI tasks run on-device first. One task is forced on-device (Gmail). One is cloud-only and labeled as such (function calling), each because of a stated constraint. Mode selection follows the documented `InferenceMode` options, and Private mode flips everything to `ONLY_ON_DEVICE`.
 - **Structured output is the same on both paths.** One JSON Schema drives `responseConstraint` on-device and `responseJsonSchema` in the cloud.
 - **Inference source is observable.** Every result reads `inferenceSource` and shows its badge and latency, and the resume pipeline summarizes "N AI calls · M on-device".
 - **Engineering quality:**
@@ -111,7 +111,7 @@ Chrome Web Store release with production App Check, more ATS adapters (SmartRecr
 *A creative, non-obvious use of Firebase AI Logic, with genuine understanding of the problem space?*
 
 - **Hybrid matched to data sensitivity.** The most sensitive data (email) is on-device only, everyday tailoring prefers on-device, and only the tool-using chat goes to the cloud. Each choice is explained to the user, not hidden.
-- **Honesty as an architecture, not a prompt.** AI proposes, and code verifies against user-owned facts. That turns a known failure of AI resume tools into the product's main feature.
+- **Honesty enforced by code.** AI proposes; code checks every claim against facts the user entered. That turns a known failure of AI resume tools into the product's main feature.
 - **Problem-space details that matter in practice:**
   - It uses the official ATS APIs that companies themselves publish, not scraping job aggregators. Links always go to the company's own application page.
   - First polls are baselines, so users aren't spammed with old jobs.

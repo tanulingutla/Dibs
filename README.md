@@ -89,7 +89,7 @@ Cards and emails explain the score: strong areas (with the project that proves e
 - **Limits and hygiene.** Up to 150 companies per account; a daily job deletes old mail-queue docs, stale AI cache and feeds nobody follows; deleting an account deletes all of its data.
 - **New follows** are linked to their shared feed by `onCompanyAdded`, which also stores that user's current matching roles right away (no email for those).
 
-## Honesty guarantees (in code, not just in the prompt)
+## Honesty guarantees, enforced in code
 
 [`shared/src/honesty.ts`](shared/src/honesty.ts) (unit tested):
 - A skill is **evidenced** only if it appears in the record's stack or text (with aliases such as Postgres ↔ PostgreSQL and k8s ↔ Kubernetes).

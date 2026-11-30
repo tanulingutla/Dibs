@@ -19,7 +19,7 @@ import {
   useApplications,
 } from "../data/applications";
 import { IS_EXTENSION } from "../config";
-import { Card, Empty, ErrorNote, Spinner } from "./common";
+import { Card, Empty, ErrorNote, Spinner, SkeletonList } from "./common";
 
 type Filter = "all" | "stale" | Status;
 
@@ -79,9 +79,7 @@ export function Tracker() {
       {error ? (
         <ErrorNote error={error} />
       ) : loading ? (
-        <div className="center center--short">
-          <Spinner label="Loading applications" />
-        </div>
+        <SkeletonList rows={4} label="Loading applications" />
       ) : items.length === 0 ? (
         !adding && (
           <Empty

@@ -28,7 +28,7 @@ import { scanCareersPage } from "../ai/pageScan";
 import type { AiMeta } from "../ai/hybrid";
 import { IS_EXTENSION } from "../config";
 import { AiBadge } from "./AiBadge";
-import { Card, Empty, ErrorNote, Spinner, Toggle } from "./common";
+import { Card, Empty, ErrorNote, Spinner, Toggle, SkeletonList } from "./common";
 import { useNav } from "./nav";
 
 /** The user's Vault + declared skills, for per-job fit on cards (same calculation as the alert email). */
@@ -129,9 +129,7 @@ export function Radar() {
       {jobs.error ? (
         <ErrorNote error={jobs.error} />
       ) : jobs.loading || companies.loading ? (
-        <div className="center center--short">
-          <Spinner label="Loading jobs" />
-        </div>
+        <SkeletonList rows={3} label="Loading jobs" />
       ) : companies.items.length === 0 ? null : sorted.length === 0 ? (
         <Empty title={view === "new" ? "No new postings yet" : "No open roles match your filters"}>
           {view === "new"

@@ -12,12 +12,19 @@ import { Insights } from "./Insights";
 import { NavContext, TABS, navFromUrl, type Nav, type NavState, type Tab } from "./nav";
 import { Profile } from "./Profile";
 import { Radar } from "./Radar";
+import { Logo } from "./Logo";
+import { Privacy, Terms } from "./Legal";
 import { Resume } from "./Resume";
 import { Settings } from "./Settings";
 import { Tracker } from "./Tracker";
 import { Vault } from "./Vault";
 
 export function App() {
+  // Public pages (no sign-in needed): linked from the sign-in screen and from Google's OAuth consent screen.
+  const path = location.pathname.replace(/\/$/, "");
+  if (path === "/privacy") return <Privacy />;
+  if (path === "/terms") return <Terms />;
+
   if (missingConfig.length) return <SetupNeeded />;
   return <AuthGate />;
 }
@@ -45,13 +52,20 @@ function SignIn() {
   const [error, setError] = useState<unknown>(null);
   return (
     <main className="signin">
-      <Logo size={52} />
-      <h1>{APP_NAME}</h1>
-      <p className="signin__pitch">Catch new jobs within minutes. Apply with an honest, tailored resume. Track every application.</p>
+      <div className="signin__text">
+      <div className="signin__brand">
+        <Logo size={28} />
+        <span>{APP_NAME}</span>
+      </div>
+      <h1>Hear about new roles at the companies you want, minutes after they're posted.</h1>
+      <p className="signin__pitch">
+        Each alert links to the official application and says which of your projects to put on your resume and which skills the role
+        asks for that you don't have yet.
+      </p>
       <ul className="signin__points">
-        <li>Watches official job feeds every 2 minutes and emails you new matches</li>
-        <li>Resumes written only from your own records, with every claim checked</li>
-        <li>AI runs on your device first (Gemini Nano); your emails never leave it</li>
+        <li>Reads companies' own job boards (Greenhouse, Lever, Ashby, Workday and others) every 2 minutes.</li>
+        <li>Writes resume bullets only from the projects and jobs you enter, and flags any claim it can't trace.</li>
+        <li>Tracks every application. In the Chrome extension, status updates come from your inbox, read on your device.</li>
       </ul>
       <button
         className="btn btn--primary btn--lg"
@@ -72,6 +86,23 @@ function SignIn() {
         Sign in with Google
       </button>
       {error ? <ErrorNote error={error} /> : null}
+      <p className="signin__legal small muted">
+        Free. By signing in you agree to the <a href="/terms">Terms of Use</a>. See how your data is handled in the{" "}
+        <a href="/privacy">Privacy Policy</a>.
+      </p>
+      </div>
+      <figure className="signin__shot">
+        <picture>
+          <source srcSet="/product/radar-dark.png" media="(prefers-color-scheme: dark)" />
+          <img
+            src="/product/radar-light.png"
+            width={1180}
+            height={760}
+            alt="The Radar: a new Software Engineer role at Waymo with an 88% fit, the skills it requires and which ones the candidate's projects show, next to the list of followed companies."
+          />
+        </picture>
+        <figcaption className="small muted">The Radar, with sample data.</figcaption>
+      </figure>
     </main>
   );
 }
@@ -234,12 +265,3 @@ function SetupNeeded() {
   );
 }
 
-export function Logo({ size = 24 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden className="logo">
-      <circle cx="16" cy="16" r="15" fill="var(--accent)" />
-      <path d="M9 18.5c2.5-6 8-8.5 14-7.5-2 1.2-3.2 2.8-3.6 4.6 1.4.2 2.6.8 3.6 1.9-4.5.6-8.8 2.4-12 5.5-.9-1.4-1.6-2.9-2-4.5z" fill="var(--on-accent)" />
-      <circle cx="20.5" cy="13.2" r="1.1" fill="var(--accent)" />
-    </svg>
-  );
-}

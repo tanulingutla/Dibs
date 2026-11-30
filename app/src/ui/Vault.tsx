@@ -6,7 +6,7 @@ import { pdfToText } from "../data/importers";
 import { GitHubImport } from "./GitHubImport";
 import type { AiMeta } from "../ai/hybrid";
 import { AiBadge } from "./AiBadge";
-import { Card, Empty, ErrorNote, Spinner } from "./common";
+import { Card, Empty, ErrorNote, Spinner, SkeletonList } from "./common";
 
 const KIND_LABEL: Record<RecordKind, string> = { experience: "Experience", project: "Projects", education: "Education" };
 const EMPTY: NewVaultRecord = {
@@ -68,9 +68,7 @@ export function Vault() {
       {vault.error ? (
         <ErrorNote error={vault.error} />
       ) : vault.loading ? (
-        <div className="center center--short">
-          <Spinner label="Loading vault" />
-        </div>
+        <SkeletonList rows={3} label="Loading vault" />
       ) : vault.items.length === 0 && !editing ? (
         <Empty
           title="Your vault is empty"

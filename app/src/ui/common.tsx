@@ -53,3 +53,18 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
     </label>
   );
 }
+
+/** Placeholder rows shaped like list items, shown while data loads. */
+export function SkeletonList({ rows = 3, label = "Loading" }: { rows?: number; label?: string }) {
+  return (
+    <ul className="skeleton-list" role="status" aria-label={label}>
+      {Array.from({ length: rows }, (_, i) => (
+        <li key={i} className="skeleton-item" aria-hidden>
+          <span className="skeleton-bar skeleton-bar--title" />
+          <span className="skeleton-bar" style={{ width: `${70 - i * 12}%` }} />
+          <span className="skeleton-bar skeleton-bar--short" />
+        </li>
+      ))}
+    </ul>
+  );
+}

@@ -6,7 +6,9 @@ import "./ui/features.css";
 
 async function start() {
   // Design mode only (vite --mode design): seed sample data into the in-memory store first.
-  if (import.meta.env.MODE === "design") await (await import("./design/seed")).seedDesignData();
+  if (import.meta.env.MODE === "design" && !new URLSearchParams(location.search).has("signedout")) {
+    await (await import("./design/seed")).seedDesignData().catch((e) => console.warn("design seed failed", e));
+  }
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <App />
