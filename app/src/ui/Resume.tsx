@@ -1,9 +1,20 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { sourceLines, type CheckedBullet, type VaultRecord } from "@earlybird/shared";
+import {
+  cssFont,
+  DEFAULT_RESUME_STYLE,
+  formatRange,
+  pageMetrics,
+  planPage,
+  sourceLines,
+  type CheckedBullet,
+  type ResumeStyle,
+  type SectionKey,
+  type VaultRecord,
+} from "@earlybird/shared";
 import { tailorResume, recheckEdited, type StepId, type StepUpdate, type TailorOutput } from "../ai/resume";
 import type { AiMeta } from "../ai/hybrid";
 import { getJob, useJobs, type Job } from "../data/radar";
-import { addSkillEvidence, listResumes, loadHeader, saveResume, updateResume, useVault, type GapQuestion, type ResumeHeader, type SavedResume } from "../data/vault";
+import { addSkillEvidence, listResumes, loadHeader, loadResumeStyle, saveResume, updateResume, useVault, type GapQuestion, type ResumeHeader, type SavedResume } from "../data/vault";
 import { AiBadge } from "./AiBadge";
 import { Card, Empty, ErrorNote, Spinner } from "./common";
 import { useNav } from "./nav";
@@ -335,16 +346,22 @@ function GapReport({ view, records, onChange }: { view: View; records: VaultReco
 const PAGE_PX = 1056; // 11in at 96dpi
 const PAGE_W = 816; // 8.5in
 
+const SECTION_TITLE: Record<SectionKey, string> = { experience: "Experience", project: "Projects", education: "Education", skills: "Skills" };
+
 function ResumePreview({ view, records, onBullets }: { view: View; records: VaultRecord[]; onBullets: (b: CheckedBullet[]) => void }) {
   const [header, setHeader] = useState<ResumeHeader | null>(null);
+  const [style, setStyle] = useState<ResumeStyle>(DEFAULT_RESUME_STYLE);
   const [scale, setScale] = useState(1);
   const [overflow, setOverflow] = useState(false);
+  // Lines taken off the estimated budget when the real layout runs over (fit to exactly one page).
+  const [trim, setTrim] = useState(0);
   const wrap = useRef<HTMLDivElement>(null);
   const paper = useRef<HTMLDivElement>(null);
   const byId = useMemo(() => new Map(records.map((r) => [r.id, r])), [records]);
 
   useEffect(() => {
     loadHeader().then(setHeader).catch(() => {});
+    loadResumeStyle().then(setStyle).catch(() => {});
   }, []);
 
   useLayoutEffect(() => {
@@ -354,25 +371,51 @@ function ResumePreview({ view, records, onBullets }: { view: View; records: Vaul
     if (wrap.current) ro.observe(wrap.current);
     return () => ro.disconnect();
   }, []);
-  useLayoutEffect(() => {
-    if (paper.current) setOverflow(paper.current.scrollHeight > PAGE_PX + 2);
-  });
 
   const flagged = view.bullets.filter((b) => b.status === "flagged");
   const setBullet = (i: number, b: CheckedBullet | null) =>
     onBullets(b ? view.bullets.map((x, j) => (j === i ? b : x)) : view.bullets.filter((_, j) => j !== i));
 
+  // Sections in the user's order, with records in the tailored order.
+  const sections = style.sectionOrder.filter((k): k is Exclude<SectionKey, "skills"> => k !== "skills").map((k) => ({
+    kind: k,
+    recs: view.sections[k].map((id) => byId.get(id)).filter((r): r is VaultRecord => !!r),
+  })).filter((x) => x.recs.length);
+
+  // Fill one page: keep as many verified bullets as fit, most relevant entries first.
+  const usable = (r: VaultRecord) => view.bullets.map((b, i) => ({ b, i })).filter(({ b }) => b.source_record_id === r.id && b.status !== "flagged");
+  const allRecs = sections.flatMap((x) => x.recs);
+  const metrics = pageMetrics(style, { sections: sections.length + (view.skills.length ? 1 : 0), contactLines: 1, skillsChars: view.skills.join(", ").length });
+  const keep = planPage(
+    allRecs.map((r, idx) => ({ id: r.id, priority: allRecs.length - idx, lines: usable(r).map(({ b }) => b.text), headerLines: r.location && r.kind !== "education" ? 1.8 : 1.3 })),
+    Math.max(8, Math.floor(metrics.budget * 1.6) - trim),
+    metrics.charsPerLine,
+    2,
+  );
+  const shownFor = (r: VaultRecord) => usable(r).slice(0, keep.get(r.id) ?? 0);
+
+  useLayoutEffect(() => {
+    if (!paper.current) return;
+    const over = paper.current.scrollHeight > PAGE_PX + 2;
+    setOverflow(over);
+    if (over && trim < 80) setTrim(trim + 2);
+  });
+  useEffect(() => setTrim(0), [view.bullets, style]);
+
+  const contact = header ? [header.email, header.phone, header.location, ...header.links].filter(Boolean).join(style.contactSep) : "";
   const printable: PrintableResume | null = header && {
     header,
-    sections: (["experience", "project", "education"] as const).map((k) => ({
-      kind: k,
-      items: view.sections[k]
-        .map((id) => byId.get(id))
-        .filter((r): r is VaultRecord => !!r)
-        .map((r) => ({ record: r, bullets: view.bullets.filter((b) => b.source_record_id === r.id && b.status !== "flagged").map((b) => b.text) })),
-    })),
+    style,
+    sections: sections.map(({ kind, recs }) => ({ kind, items: recs.map((r) => ({ record: r, bullets: shownFor(r).map(({ b }) => b.text) })) })),
     skills: view.skills,
   };
+  const left = allRecs.reduce((t, r) => t + usable(r).length - shownFor(r).length, 0);
+
+  const vars = {
+    fontFamily: cssFont(style),
+    fontSize: `${style.bodySize}pt`,
+    padding: `${style.margin * 96}px ${style.margin * 96}px`,
+  } as const;
 
   return (
     <Card
@@ -384,9 +427,11 @@ function ResumePreview({ view, records, onBullets }: { view: View; records: Vaul
       }
     >
       <div className="honesty-bar">
-        <span className="ok-text">✓ {view.bullets.filter((b) => b.status !== "flagged").length} bullets verified against your Experience</span>
-        {flagged.length > 0 && <span className="bad"> · {flagged.length} flagged (left out of the PDF until you fix them)</span>}
-        {overflow && <span className="warn-text"> · Over one page: remove a bullet or two</span>}
+        <span className="ok-text">✓ {view.bullets.filter((b) => b.status !== "flagged").length} bullets checked against your Experience</span>
+        {view.bullets.some((b) => b.keptOriginal) && <span className="muted"> · {view.bullets.filter((b) => b.keptOriginal).length} kept in your original words</span>}
+        {flagged.length > 0 && <span className="bad"> · {flagged.length} need a look</span>}
+        {left > 0 && <span className="muted"> · {left} more bullet{left === 1 ? "" : "s"} didn't fit on one page</span>}
+        {overflow && trim >= 80 && <span className="warn-text"> · Still over one page</span>}
       </div>
 
       {flagged.length > 0 && (
@@ -395,59 +440,65 @@ function ResumePreview({ view, records, onBullets }: { view: View; records: Vaul
         </div>
       )}
 
-      <div className="paper-wrap" ref={wrap} style={{ height: Math.min(PAGE_PX, paper.current?.scrollHeight ?? PAGE_PX) * scale }}>
-        <div className="paper" ref={paper} style={{ transform: `scale(${scale})` }}>
+      <div className="paper-wrap" ref={wrap} style={{ height: PAGE_PX * scale }}>
+        <div className={`paper ${style.headingRule ? "" : "paper--norule"}`} ref={paper} style={{ ...vars, transform: `scale(${scale})` }}>
           {header && (
-            <header className="paper__head">
-              <h1>{header.name || "Your Name"}</h1>
-              <p>{[header.email, header.phone, header.location, ...header.links].filter(Boolean).join("  ·  ")}</p>
+            <header className="paper__head" style={{ textAlign: style.nameAlign }}>
+              <h1 style={{ fontSize: `${style.nameSize}pt` }}>{header.name || "Your Name"}</h1>
+              <p>{contact}</p>
             </header>
           )}
-          {(["experience", "project", "education"] as const).map((k) => {
-            const recs = view.sections[k].map((id) => byId.get(id)).filter((r): r is VaultRecord => !!r);
-            if (!recs.length) return null;
+          {style.sectionOrder.map((k) => {
+            if (k === "skills") {
+              return view.skills.length ? (
+                <section key={k} className="paper__section">
+                  <h2 style={headingStyle(style)}>{heading("Skills", style)}</h2>
+                  <p>{view.skills.join(", ")}</p>
+                </section>
+              ) : null;
+            }
+            const sec = sections.find((x) => x.kind === k);
+            if (!sec) return null;
             return (
               <section key={k} className="paper__section">
-                <h2>{k === "experience" ? "Experience" : k === "project" ? "Projects" : "Education"}</h2>
-                {recs.map((r) => (
+                <h2 style={headingStyle(style)}>{heading(SECTION_TITLE[k], style)}</h2>
+                {sec.recs.map((r) => (
                   <div key={r.id} className="paper__entry">
                     <div className="paper__entryhead">
                       <strong>{r.title}</strong>
-                      {r.org && <span>{` · ${r.org}`}</span>}
-                      <span className="paper__dates">{[r.start, r.end].filter(Boolean).join(" – ")}</span>
+                      {r.org && <span>{`, ${r.org}`}</span>}
+                      <span className="paper__dates">{formatRange(r.start, r.end, style.dateFormat)}</span>
                     </div>
-                    <ul>
-                      {view.bullets.map((b, i) =>
-                        b.source_record_id === r.id ? (
-                          <PaperBullet key={i} b={b} record={r} onChange={(nb) => setBullet(i, nb)} records={records} jdSkills={[...view.required, ...view.nice]} />
-                        ) : null,
-                      )}
+                    {r.location && r.kind !== "education" && <div className="paper__loc">{r.location}</div>}
+                    <ul className="paper__bullets">
+                      {shownFor(r).map(({ b, i }) => (
+                        <PaperBullet key={i} b={b} record={r} bullet={style.bullet} onChange={(nb) => setBullet(i, nb)} records={records} jdSkills={[...view.required, ...view.nice]} />
+                      ))}
                     </ul>
                   </div>
                 ))}
               </section>
             );
           })}
-          {view.skills.length > 0 && (
-            <section className="paper__section">
-              <h2>Skills</h2>
-              <p>{view.skills.join(", ")}</p>
-            </section>
-          )}
         </div>
       </div>
       <p className="small muted">
-        Hover a bullet to see the Experience line it came from. Employers, titles and dates are copied from your records by code, never written by AI.
+        In the style of your uploaded resume ({style.source === "uploaded" ? "change it under Experience → Resume style" : "upload your resume under Experience to match its look"}). Hover a
+        bullet to see the line it came from. Names, titles and dates are copied from your entries, never written by AI.
       </p>
     </Card>
   );
 }
 
-function PaperBullet(props: { b: CheckedBullet; record: VaultRecord; onChange: (b: CheckedBullet | null) => void; records: VaultRecord[]; jdSkills: string[] }) {
+const heading = (t: string, s: ResumeStyle) => (s.headingUpper ? t.toUpperCase() : t);
+const headingStyle = (s: ResumeStyle) => ({ fontSize: `${s.headingSize}pt`, fontWeight: s.headingBold ? 700 : 500, textTransform: "none" as const });
+
+function PaperBullet(props: { b: CheckedBullet; record: VaultRecord; bullet: string; onChange: (b: CheckedBullet | null) => void; records: VaultRecord[]; jdSkills: string[] }) {
   const { b, record } = props;
   const src = b.source_line >= 0 ? sourceLines(record)[b.source_line] : undefined;
   return (
-    <li className={`pb pb--${b.status}`} title={`Source (${record.title}): ${src ?? "whole record"}`}>
+    <li className={`pb pb--${b.status}`} title={`${b.keptOriginal ? "Your original line" : "Source"} (${record.title}): ${src ?? "whole entry"}`}>
+      <span className="pb__glyph" aria-hidden>{props.bullet}</span>
       {b.text}
       <span className="pb__src" aria-label={`source record ${b.source_record_id}`}>
         {b.status === "flagged" ? "⚑" : "✓"}

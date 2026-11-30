@@ -265,7 +265,16 @@ export async function tailorResume(jd: string, records: VaultRecord[], onStep: (
         /* the deterministic checks still apply */
       }
     }
-    return { ...b, status: issues.length ? "flagged" : "verified", issues: [...new Set(issues)] };
+    if (!issues.length) return { ...b, status: "verified" as const, issues: [] };
+    // The reworded bullet added something the source doesn't say: use the user's own line instead,
+    // word for word (always true), so the resume has no gap.
+    if (r && b.source_line >= 0) {
+      const original = sourceLines(r)[b.source_line];
+      if (original && !verifyBullet({ ...b, text: original }, r, usable, [...required, ...nice]).length) {
+        return { ...b, text: original, status: "verified" as const, issues: [], keptOriginal: true };
+      }
+    }
+    return { ...b, status: "flagged" as const, issues: [...new Set(issues)] };
   });
   const flagged = bullets.filter((b) => b.status === "flagged").length;
   onStep({ id: "verify", status: "done", detail: `${bullets.length - flagged} verified, ${flagged} flagged`, calls: verifyCalls });

@@ -288,8 +288,9 @@ describe("automatic resume for a role (word for word from Experience)", () => {
       for (const l of e.lines) expect(src).toContain(l);
     }
   });
-  it("picks relevant projects only, and keeps work history", () => {
-    expect(r.projects.map((p) => p.recordId)).toEqual(["api"]);
+  it("puts relevant projects first, fills leftover space with the rest, and keeps work history", () => {
+    // The relevant project first; others only fill leftover space after it.
+    expect(r.projects.map((p) => p.recordId)).toEqual(["api", "ml"]);
     expect(r.experience.map((e) => e.recordId)).toEqual(["intern", "ta"]);
     expect(r.education.map((e) => e.recordId)).toEqual(["deg"]);
   });
@@ -297,7 +298,8 @@ describe("automatic resume for a role (word for word from Experience)", () => {
     const busy = rec("busy", { kind: "experience", title: "Engineer", org: "Co", start: "2023", end: "2024", stack: ["Python"],
       responsibilities: ["Ran standups", "Wrote Python ETL jobs", "Organized offsites", "Mentored interns", "Moved reports to PostgreSQL", "Planned sprints"] });
     const r2 = buildAutoResume({ title: "x", company: "y" }, fit, [busy], { name: "n", email: "e" });
-    expect(r2.experience[0].lines).toEqual(["Ran standups", "Wrote Python ETL jobs", "Organized offsites", "Moved reports to PostgreSQL"]);
+    // Plenty of room on the page: every line is kept, in the original order.
+    expect(r2.experience[0].lines).toEqual(["Ran standups", "Wrote Python ETL jobs", "Organized offsites", "Mentored interns", "Moved reports to PostgreSQL", "Planned sprints"]);
   });
   it("lists only skills the chosen entries show", () => {
     expect(r.skills).toEqual(expect.arrayContaining(["Python", "Java", "Kafka", "PostgreSQL"]));
@@ -351,5 +353,36 @@ Python, Java, SQL`;
     expect(recs[0].stack.map((s) => s.toLowerCase())).toEqual(expect.arrayContaining(["python", "postgresql"]));
     expect(recs[2].stack.map((s) => s.toLowerCase())).toEqual(expect.arrayContaining(["java", "kafka"]));
     expect(recs[1].stack).toEqual([]);
+  });
+});
+
+import { DEFAULT_RESUME_STYLE as RS, formatRange as fmtRange, normalizeStyle, pageMetrics as pm, planPage } from "./resumestyle";
+
+describe("filling one page", () => {
+  it("keeps skill-relevant lines first when space is short, and gives everyone a minimum", () => {
+    const keep = planPage(
+      [
+        { id: "a", priority: 10, lines: ["a1", "a2", "a3", "a4"], headerLines: 1 },
+        { id: "b", priority: 1, lines: ["b1", "b2", "b3"], headerLines: 1 },
+      ],
+      8,
+      90,
+      2,
+    );
+    expect([keep.get("a"), keep.get("b")]).toEqual([4, 2]);
+  });
+  it("fits more on the page with a smaller font", () => {
+    expect(pm({ ...RS, bodySize: 10 }, { sections: 3 }).budget).toBeGreaterThan(pm({ ...RS, bodySize: 12 }, { sections: 3 }).budget);
+  });
+  it("formats dates the way the user's resume does", () => {
+    expect(fmtRange("2025-06", "present", "Mon YYYY")).toBe("Jun 2025 – Present");
+    expect(fmtRange("2025-06", "2025-08", "MM/YYYY")).toBe("06/2025 – 08/2025");
+    expect(fmtRange("2022", "2026", "Month YYYY")).toBe("2022 – 2026");
+  });
+  it("cleans stored styles", () => {
+    const st = normalizeStyle({ bodySize: 40, bullet: "->>>", sectionOrder: ["education", "bogus" as never] });
+    expect(st.bodySize).toBe(RS.bodySize);
+    expect(st.bullet).toBe("•");
+    expect(st.sectionOrder).toEqual(["education", "experience", "project", "skills"]);
   });
 });

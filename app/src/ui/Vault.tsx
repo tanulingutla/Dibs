@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { isGrounded, type NewVaultRecord, type RecordKind, type VaultRecord } from "@earlybird/shared";
-import { deleteRecord, loadHeader, saveHeader, saveRecord, useVault, type ResumeHeader } from "../data/vault";
+import { isGrounded, type NewVaultRecord, type RecordKind, type VaultRecord, DEFAULT_RESUME_STYLE, formatResumeDate, styleSummary, type DateFormat, type ResumeStyle } from "@earlybird/shared";
+import { deleteRecord, loadHeader, saveHeader, saveRecord, useVault, type ResumeHeader, saveResumeStyle, loadResumeStyle } from "../data/vault";
 import { importFromResumeText, type ImportedRecord } from "../ai/resume";
-import { pdfToText } from "../data/importers";
+import { readResumePdf } from "../data/importers";
 import { GitHubImport } from "./GitHubImport";
 import type { AiMeta } from "../ai/hybrid";
 import { AiBadge } from "./AiBadge";
-import { Card, Empty, ErrorNote, Spinner, SkeletonList } from "./common";
+import { Card, Empty, ErrorNote, Spinner, SkeletonList, Toggle } from "./common";
 
 const KIND_LABEL: Record<RecordKind, string> = { experience: "Experience", project: "Projects", education: "Education" };
 const EMPTY: NewVaultRecord = {
@@ -58,6 +58,7 @@ export function Vault() {
       </Card>
 
       <HeaderCard />
+      <StyleCard />
       {importing && !editing && <ImportCard onDone={() => setImporting(false)} />}
       {github && !editing && <GitHubImport onDone={() => setGithub(false)} />}
       {editing && <RecordForm initial={editing.rec} id={editing.id} onDone={() => setEditing(null)} />}
@@ -325,7 +326,8 @@ export function ImportCard({ onDone }: { onDone: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      const t = await pdfToText(file);
+      const { text: t, style } = await readResumePdf(file);
+      await saveResumeStyle(style).catch(() => undefined);
       setText(t);
       setFileName(file.name);
       await run(t);
@@ -428,6 +430,47 @@ export function ImportCard({ onDone }: { onDone: () => void }) {
           </div>
         </>
       )}
+    </Card>
+  );
+}
+
+/** The look of your own resume, used for every resume Dibs makes (preview, Export PDF, email attachments). */
+function StyleCard() {
+  const [style, setStyle] = useState<ResumeStyle | null>(null);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    loadResumeStyle().then(setStyle).catch(() => setStyle(DEFAULT_RESUME_STYLE));
+  }, []);
+  if (!style) return null;
+  const update = async (next: ResumeStyle) => {
+    setStyle(next);
+    setSaved(false);
+    await saveResumeStyle(next);
+    setSaved(true);
+  };
+  return (
+    <Card title="Resume style">
+      <p className="small">
+        {style.source === "uploaded" ? "Matched to the resume you uploaded: " : "Default style. Upload your resume to match its look: "}
+        <span className="muted">{styleSummary(style)}</span>
+      </p>
+      <div className="row row--tight">
+        <div className="seg" role="group" aria-label="Date format">
+          {(["Mon YYYY", "Month YYYY", "MM/YYYY", "YYYY"] as DateFormat[]).map((f) => (
+            <button key={f} aria-pressed={style.dateFormat === f} onClick={() => update({ ...style, dateFormat: f })}>
+              {formatResumeDate("2025-06", f)}
+            </button>
+          ))}
+        </div>
+        <Toggle checked={style.headingRule} onChange={(on) => update({ ...style, headingRule: on })} label="Line under headings" />
+        <Toggle checked={style.serif} onChange={(on) => update({ ...style, serif: on })} label="Serif font" />
+        {style.source === "uploaded" && (
+          <button className="btn btn--ghost btn--sm" onClick={() => update({ ...DEFAULT_RESUME_STYLE })}>
+            Use default style
+          </button>
+        )}
+        {saved && <span className="small ok-text">Saved</span>}
+      </div>
     </Card>
   );
 }

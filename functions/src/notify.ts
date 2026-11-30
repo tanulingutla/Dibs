@@ -8,6 +8,7 @@ import { defineString } from "firebase-functions/params";
 import {
   buildAutoResume,
   buildNewJobsEmail,
+  normalizeStyle,
   passesMinMatch,
   quickFit,
   type FitUser,
@@ -17,7 +18,7 @@ import {
 } from "../../shared/src/index";
 import { cosine, postingEmbedding, recordEmbeddings } from "./ai";
 import type { RunCtx, Upsert } from "./feeds";
-import { resumePdf } from "./pdf";
+import { renderResume } from "./pdf";
 import { unsubscribeToken, type UserCtx } from "./users";
 
 export const DASHBOARD_URL = defineString("DASHBOARD_URL", { default: "http://localhost:5173", description: "Hosted dashboard URL used in email links" });
@@ -69,13 +70,22 @@ async function resumesFor(uid: string, user: UserCtx, jobs: Upsert[], fit: FitRe
   const names: Record<string, string> = {};
   if (!fit.records.length) return { attachments, names };
   const contact = await contactFor(uid, user);
+  const style = normalizeStyle((await db().doc(`users/${uid}`).get()).data()?.resumeStyle);
   for (const m of jobs.slice(0, MAX_RESUMES_PER_EMAIL)) {
     const f = fit.fits[m.id];
     if (!f) continue;
     try {
-      const resume = buildAutoResume({ title: m.job.title, company: m.job.company }, f, fit.records, contact);
+      // Start generous and step down until the real layout fits one page: a full page, nothing cut off.
+      let pdf: Buffer | null = null;
+      let resume = buildAutoResume({ title: m.job.title, company: m.job.company }, f, fit.records, contact, style, 1.8);
       if (!resume.experience.length && !resume.projects.length) continue;
-      const pdf = await resumePdf(resume);
+      for (let scale = 1.8; scale >= 0.6; scale -= 0.1) {
+        resume = buildAutoResume({ title: m.job.title, company: m.job.company }, f, fit.records, contact, style, scale);
+        const out = await renderResume(resume);
+        pdf = out.pdf;
+        if (!out.overflow) break;
+      }
+      if (!pdf) continue;
       const filename = `Resume - ${safe(m.job.company)} - ${safe(m.job.title)}.pdf`;
       attachments.push({ filename, content: pdf.toString("base64"), encoding: "base64", contentType: "application/pdf" });
       names[m.id] = filename;

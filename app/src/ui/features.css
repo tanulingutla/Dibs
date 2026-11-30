@@ -313,3 +313,13 @@ a.btn { text-decoration: none; }
   .landing__sub { font-size: 16px; }
   .landing__nav .btn--ghost { display: none; }
 }
+
+/* Resume paper: font, sizes and margins come from the user's resume style (inline). */
+.paper { line-height: 1.32; }
+.paper__head h1 { margin: 0 0 2px; line-height: 1.15; }
+.paper__section h2 { letter-spacing: 0.04em; }
+.paper--norule .paper__section h2 { border-bottom: 0; }
+.paper__loc { color: #444; font-size: 0.92em; }
+.paper .paper__bullets { list-style: none; margin: 2px 0 0; padding: 0; }
+.paper .paper__bullets li { display: grid; grid-template-columns: 14px 1fr auto; align-items: baseline; }
+.pb__glyph { color: #111; }

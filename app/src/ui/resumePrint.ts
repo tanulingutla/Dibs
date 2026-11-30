@@ -1,8 +1,9 @@
-import type { VaultRecord } from "@earlybird/shared";
+import { cssFont, formatRange, type ResumeStyle, type VaultRecord } from "@earlybird/shared";
 import type { ResumeHeader } from "../data/vault";
 
 export interface PrintableResume {
   header: ResumeHeader;
+  style: ResumeStyle;
   sections: { kind: "experience" | "project" | "education"; items: { record: VaultRecord; bullets: string[] }[] }[];
   skills: string[];
 }
@@ -12,35 +13,39 @@ const TITLES = { experience: "Experience", project: "Projects", education: "Educ
 
 export function resumeHtml(r: PrintableResume, title: string): string {
   const h = r.header;
-  const sections = r.sections
-    .filter((s) => s.items.length)
-    .map(
-      (s) => `<section><h2>${TITLES[s.kind]}</h2>${s.items
+  const st = r.style;
+  const head = (t: string) => (st.headingUpper ? t.toUpperCase() : t);
+  const sections = st.sectionOrder
+    .map((k) => {
+      if (k === "skills") return r.skills.length ? `<section><h2>${head("Skills")}</h2><p>${esc(r.skills.join(", "))}</p></section>` : "";
+      const s = r.sections.find((x) => x.kind === k);
+      if (!s || !s.items.length) return "";
+      return `<section><h2>${head(TITLES[k])}</h2>${s.items
         .map(
-          ({ record: x, bullets }) => `<div class="e"><div class="eh"><span><b>${esc(x.title)}</b>${x.org ? ` · ${esc(x.org)}` : ""}${x.location ? ` · ${esc(x.location)}` : ""}</span><span>${esc([x.start, x.end].filter(Boolean).join(" – "))}</span></div>${
-            bullets.length ? `<ul>${bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>` : ""
-          }</div>`,
+          ({ record: x, bullets }) => `<div class="e"><div class="eh"><span><b>${esc(x.title)}</b>${x.org ? `, ${esc(x.org)}` : ""}</span><span>${esc(formatRange(x.start, x.end, st.dateFormat))}</span></div>${
+            x.location && x.kind !== "education" ? `<div class="loc">${esc(x.location)}</div>` : ""
+          }${bullets.length ? `<ul>${bullets.map((b) => `<li><span class="g">${esc(st.bullet)}</span><span>${esc(b)}</span></li>`).join("")}</ul>` : ""}</div>`,
         )
-        .join("")}</section>`,
-    )
+        .join("")}</section>`;
+    })
     .join("");
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-@page { size: letter; margin: 0.5in 0.6in; }
+@page { size: letter; margin: ${st.margin}in; }
 * { box-sizing: border-box; }
-body { font: 10.5pt/1.35 "Calibri", "Segoe UI", Arial, sans-serif; color: #111; margin: 0; }
-h1 { font-size: 20pt; margin: 0 0 2pt; letter-spacing: -0.01em; }
-.contact { color: #333; margin: 0 0 8pt; font-size: 9.5pt; }
-h2 { font-size: 10.5pt; text-transform: uppercase; letter-spacing: .08em; border-bottom: 1px solid #999; margin: 9pt 0 4pt; padding-bottom: 1pt; }
-.e { margin: 0 0 5pt; break-inside: avoid; }
+body { font: ${st.bodySize}pt/1.32 ${cssFont(st)}; color: #111; margin: 0; }
+h1 { font-size: ${st.nameSize}pt; margin: 0 0 2pt; text-align: ${st.nameAlign}; line-height: 1.15; }
+.contact { color: #333; margin: 0 0 6pt; text-align: ${st.nameAlign}; }
+h2 { font-size: ${st.headingSize}pt; font-weight: ${st.headingBold ? 700 : 500}; letter-spacing: .04em; ${st.headingRule ? "border-bottom: 1px solid #888;" : ""} margin: 8pt 0 3pt; padding-bottom: 1pt; }
+.e { margin: 0 0 4pt; break-inside: avoid; }
 .eh { display: flex; justify-content: space-between; gap: 8pt; }
-ul { margin: 2pt 0 0 14pt; padding: 0; }
-li { margin: 0 0 1.5pt; }
+.loc { color: #444; font-size: .92em; }
+ul { list-style: none; margin: 1pt 0 0; padding: 0; }
+li { display: grid; grid-template-columns: 12pt 1fr; margin: 0 0 1pt; }
 p { margin: 0; }
 </style></head><body>
 <h1>${esc(h.name || "")}</h1>
-<p class="contact">${esc([h.email, h.phone, h.location, ...h.links].filter(Boolean).join("  ·  "))}</p>
+<p class="contact">${esc([h.email, h.phone, h.location, ...h.links].filter(Boolean).join(st.contactSep))}</p>
 ${sections}
-${r.skills.length ? `<section><h2>Skills</h2><p>${esc(r.skills.join(", "))}</p></section>` : ""}
 </body></html>`;
 }
 

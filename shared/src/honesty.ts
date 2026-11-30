@@ -163,7 +163,7 @@ export function rankRecords(records: VaultRecord[], scores: RecordScore[], requi
     .sort((a, b) => b.score - a.score);
 }
 
-export const ONE_PAGE = { experiences: 3, projects: 3, bulletsPerExperience: 4, bulletsPerProject: 3, skills: 18 };
+export const ONE_PAGE = { experiences: 4, projects: 4, bulletsPerExperience: 6, bulletsPerProject: 4, skills: 24 };
 
 /** Pick what fits on one page; education always included. Experiences shown newest first. */
 export function selectForOnePage(ranked: RankedRecord[]) {
@@ -196,6 +196,8 @@ export type BulletStatus = "verified" | "flagged" | "edited";
 export interface CheckedBullet extends Bullet {
   status: BulletStatus;
   issues: string[];
+  /** The AI's rewording didn't check out, so the user's original line is used word for word. */
+  keptOriginal?: boolean;
 }
 
 /** Common technologies; any of these appearing in a bullet must be evidenced by its source record. */

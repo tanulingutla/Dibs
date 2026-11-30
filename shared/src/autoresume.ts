@@ -6,6 +6,7 @@
  */
 import { canonicalSkill, dedupeSkills, evidencedSkills, sourceLines, textHasSkill, type VaultRecord } from "./honesty";
 import type { QuickFit } from "./fit";
+import { DEFAULT_RESUME_STYLE, formatRange, pageMetrics, planPage, type ResumeStyle } from "./resumestyle";
 
 export interface ResumeContact {
   name: string;
@@ -29,6 +30,7 @@ export interface AutoResumeEntry {
 
 export interface AutoResume {
   contact: ResumeContact;
+  style: ResumeStyle;
   forJob: { title: string; company: string };
   experience: AutoResumeEntry[];
   projects: AutoResumeEntry[];
@@ -36,7 +38,8 @@ export interface AutoResume {
   skills: string[];
 }
 
-export const AUTO_LIMITS = { experience: 3, projects: 3, education: 2, linesExperience: 4, linesProject: 3, skills: 16 };
+/** Most entries considered per section; the page planner then fills exactly one page. */
+export const AUTO_LIMITS = { experience: 4, projects: 4, education: 2, skills: 20 };
 
 const monthKey = (s: string) => {
   const t = s.trim().toLowerCase();
@@ -44,31 +47,25 @@ const monthKey = (s: string) => {
   const m = t.match(/(\d{4})(?:[-/.](\d{1,2}))?/);
   return m ? Number(m[1]) * 12 + (m[2] ? Number(m[2]) : 12) : 0;
 };
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** "2025-06" -> "Jun 2025"; "2025" and "present" stay as written. */
-const pretty = (s: string) => {
-  const m = s.trim().match(/^(d{4})[-/.](d{1,2})$/);
-  return m && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}` : s.trim().replace(/^present$/i, "Present");
-};
-const dates = (r: VaultRecord) => [r.start, r.end].filter(Boolean).map(pretty).join(" – ");
 
-/** Lines that mention the posting's skills first (stable), capped. */
-function pickLines(r: VaultRecord, skills: string[], max: number): string[] {
-  const lines = sourceLines(r);
+/** All of an entry's lines, those mentioning the posting's skills first (stable). */
+function rankedLines(r: VaultRecord, skills: string[]): { l: string; i: number }[] {
   const score = (l: string) => skills.filter((s) => textHasSkill(l, s)).length;
-  return lines
+  return sourceLines(r)
     .map((l, i) => ({ l, i, s: score(l) }))
     .sort((a, b) => b.s - a.s || a.i - b.i)
-    .slice(0, max)
-    .sort((a, b) => a.i - b.i)
-    .map((x) => x.l);
+    .map(({ l, i }) => ({ l, i }));
 }
 
-function entry(r: VaultRecord, skills: string[], maxLines: number): AutoResumeEntry {
-  return { recordId: r.id, title: r.title, org: r.org, location: r.location, dates: dates(r), lines: pickLines(r, skills, maxLines), matched: evidencedSkills(r, skills) };
-}
-
-export function buildAutoResume(job: { title: string; company: string }, fit: QuickFit, records: VaultRecord[], contact: ResumeContact): AutoResume {
+export function buildAutoResume(
+  job: { title: string; company: string },
+  fit: QuickFit,
+  records: VaultRecord[],
+  contact: ResumeContact,
+  style: ResumeStyle = DEFAULT_RESUME_STYLE,
+  /** Multiplier on the estimated line budget; the PDF step lowers it until the page fits exactly. */
+  budgetScale = 1,
+): AutoResume {
   const skills = fit.skills;
   const weight = (s: string) => (fit.required.some((r) => canonicalSkill(r) === canonicalSkill(s)) ? 2 : 1);
   const relevance = (r: VaultRecord) => evidencedSkills(r, skills).reduce((t, s) => t + weight(s), 0);
@@ -95,16 +92,67 @@ export function buildAutoResume(job: { title: string; company: string }, fit: Qu
     .sort((a, b) => monthKey(b.end) - monthKey(a.end))
     .slice(0, AUTO_LIMITS.education);
 
+  // Other entries (less relevant to this role) can fill leftover space, so the page isn't half empty.
+  const fillerJobs = jobs.filter((r) => !chosenJobs.includes(r)).sort((a, b) => monthKey(b.end) - monthKey(a.end));
+  const fillerProjects = records.filter((r) => r.kind === "project" && !projects.includes(r)).sort((a, b) => monthKey(b.end) - monthKey(a.end));
+
   const chosen = [...chosenJobs, ...projects, ...education];
   const shown = (list: string[]) => list.filter((s) => chosen.some((r) => evidencedSkills(r, [s]).length));
   const skillLine = dedupeSkills([...shown(fit.required), ...shown(fit.preferred), ...chosen.flatMap((r) => r.stack)]).slice(0, AUTO_LIMITS.skills);
 
+  // Fill exactly one page: most relevant entries get lines first, everyone gets at least two.
+  const ranked = new Map(chosen.map((r) => [r.id, rankedLines(r, skills)]));
+  const sectionCount = [chosenJobs, projects, education].filter((x) => x.length).length + (skillLine.length ? 1 : 0);
+  const { budget, charsPerLine } = pageMetrics(style, { sections: sectionCount, contactLines: 1, skillsChars: skillLine.join(", ").length });
+  const keep = planPage(
+    chosen.map((r) => ({
+      id: r.id,
+      priority: relevance(r) * 10 + (r.kind === "experience" ? 5 : r.kind === "project" ? 3 : 0),
+      lines: ranked.get(r.id)!.map((x) => x.l),
+      headerLines: r.location && r.kind !== "education" ? 1.8 : 1.3,
+    })),
+    Math.floor(budget * budgetScale),
+    charsPerLine,
+    2,
+  );
+  // Fill leftover space with the other entries, in your own words, while they fit (at least 2 lines each).
+  const cost = (l: string) => Math.max(1, Math.ceil(l.length / charsPerLine));
+  const headerCost = (r: VaultRecord) => (r.location && r.kind !== "education" ? 1.8 : 1.3);
+  let used = chosen.reduce((t, r) => t + headerCost(r) + (ranked.get(r.id) ?? []).slice(0, keep.get(r.id) ?? 0).reduce((u, x) => u + cost(x.l), 0), 0);
+  const room = Math.floor(budget * budgetScale);
+  const extraJobs: VaultRecord[] = [];
+  const extraProjects: VaultRecord[] = [];
+  for (const r of [...fillerJobs, ...fillerProjects]) {
+    const lines = rankedLines(r, skills);
+    if (lines.length === 0) continue;
+    let n = 0;
+    let c = headerCost(r);
+    while (n < lines.length && used + c + cost(lines[n].l) <= room) c += cost(lines[n++].l);
+    if (n < Math.min(2, lines.length)) continue;
+    used += c;
+    ranked.set(r.id, lines);
+    keep.set(r.id, n);
+    (r.kind === "experience" ? extraJobs : extraProjects).push(r);
+    if (extraJobs.length + chosenJobs.length >= AUTO_LIMITS.experience + 1 && extraProjects.length + projects.length >= AUTO_LIMITS.projects + 1) break;
+  }
+
+  const entry = (r: VaultRecord): AutoResumeEntry => ({
+    recordId: r.id,
+    title: r.title,
+    org: r.org,
+    location: r.location,
+    dates: formatRange(r.start, r.end, style.dateFormat),
+    lines: ranked.get(r.id)!.slice(0, keep.get(r.id) ?? 0).sort((a, b) => a.i - b.i).map((x) => x.l),
+    matched: evidencedSkills(r, skills),
+  });
+
   return {
     contact,
+    style,
     forJob: job,
-    experience: chosenJobs.map((r) => entry(r, skills, AUTO_LIMITS.linesExperience)),
-    projects: projects.map((r) => entry(r, skills, AUTO_LIMITS.linesProject)),
-    education: education.map((r) => entry(r, skills, 2)),
+    experience: [...chosenJobs, ...extraJobs].sort((a, b) => monthKey(b.end) - monthKey(a.end)).map(entry),
+    projects: [...projects, ...extraProjects].map(entry),
+    education: education.map(entry),
     skills: skillLine,
   };
 }

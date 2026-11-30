@@ -1,6 +1,6 @@
 import { collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc } from "firebase/firestore";
 import { useEffect, useState } from "react";
-import type { CheckedBullet, NewVaultRecord, VaultRecord } from "@earlybird/shared";
+import { normalizeStyle, type CheckedBullet, type NewVaultRecord, type ResumeStyle, type VaultRecord } from "@earlybird/shared";
 import { getFirebase } from "../firebase/app";
 import { auth } from "../firebase/auth";
 import type { LiveList } from "./applications";
@@ -143,4 +143,15 @@ export async function updateResume(id: string, patch: Partial<Omit<SavedResume, 
 export async function listResumes(): Promise<SavedResume[]> {
   const s = await getDocs(query(resumesCol(), orderBy("createdAt", "desc")));
   return s.docs.map((d) => ({ ...(d.data() as SavedResume), id: d.id }));
+}
+
+// ---------------- resume style (captured from the user's own PDF) ----------------
+
+export async function loadResumeStyle(): Promise<ResumeStyle> {
+  const s = await getDoc(doc(db(), "users", uid()));
+  return normalizeStyle(s.data()?.resumeStyle);
+}
+
+export async function saveResumeStyle(style: ResumeStyle) {
+  await setDoc(doc(db(), "users", uid()), { resumeStyle: normalizeStyle(style) }, { merge: true });
 }

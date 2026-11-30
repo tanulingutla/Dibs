@@ -13,3 +13,4 @@ export * from "./style";
 export * from "./feedstate";
 export * from "./autoresume";
 export * from "./resumeparse";
+export * from "./resumestyle";
