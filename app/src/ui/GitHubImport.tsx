@@ -58,7 +58,7 @@ export function GitHubImport({ onDone }: { onDone: () => void }) {
         <>
           <p className="muted small">
             Each repo becomes a project with its languages, topics, description and README sentences, copied as-is. Review and edit
-            them in the Vault afterwards.
+            them in Experience afterwards.
           </p>
           <div className="row">
             <input
@@ -103,7 +103,7 @@ export function GitHubImport({ onDone }: { onDone: () => void }) {
                       <strong>{r.name}</strong>
                       {r.language && <span className="chip chip--quiet"> {r.language}</span>}
                       {r.stars > 0 && <span className="small muted"> · ★ {r.stars}</span>}
-                      {already && <span className="small muted"> · already in Vault</span>}
+                      {already && <span className="small muted"> · already added</span>}
                       {r.description && <span className="small muted"> · {r.description}</span>}
                     </span>
                   </label>

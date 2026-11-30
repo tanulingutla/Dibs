@@ -11,7 +11,7 @@ const SUGGESTIONS = ["Which roles fit me best right now?", "Who hasn't replied i
 const TOOL_LABEL: Record<string, string> = {
   getApplications: "read tracker",
   getNewJobs: "read radar jobs",
-  getJobFit: "compare jobs with Vault",
+  getJobFit: "compare jobs with your Experience",
   getGaps: "read gap reports",
   getStats: "read stats",
   updateStatus: "update status",
@@ -81,7 +81,7 @@ export function Ask() {
     <div className="chat">
       <Card title="Ask your job search">
         <p className="small muted">
-          Gemini answers by calling tools over <em>your</em> tracker, radar jobs and Vault, and shows which ones it used. Runs in the cloud
+          Gemini answers by calling tools over <em>your</em> applications, jobs and Experience, and shows which ones it used. Runs in the cloud
           (tools aren't supported on-device); only tool results are sent, never email content. Status changes ask you first.
         </p>
         {msgs.length === 0 && (

@@ -11,7 +11,7 @@ import { printResume, type PrintableResume } from "./resumePrint";
 
 const STEPS: { id: StepId; label: string }[] = [
   { id: "extract", label: "Extract job skills" },
-  { id: "score", label: "Score each Vault record (separate calls)" },
+  { id: "score", label: "Score each Experience entry (separate calls)" },
   { id: "rank", label: "Rank & pick for one page (code)" },
   { id: "write", label: "Write bullets from source lines" },
   { id: "verify", label: "Verify every claim (code + AI)" },
@@ -33,7 +33,7 @@ interface View {
 }
 
 export function Resume() {
-  const { jobId: navJobId } = useNav();
+  const { jobId: navJobId, go } = useNav();
   const vault = useVault();
   const jobs = useJobs();
   const [job, setJob] = useState<Job | null>(null);
@@ -111,9 +111,15 @@ export function Resume() {
   if (vault.loading) return <div className="center center--short"><Spinner label="Loading" /></div>;
   if (!vault.items.length)
     return (
-      <Empty title="Add your experience first">
-        Tailored resumes are written only from your Project Vault. Open the <strong>Vault</strong> tab to add records or import your current
-        resume.
+      <Empty
+        title="Add your experience first"
+        action={
+          <button className="btn btn--primary btn--sm" onClick={() => go("vault")}>
+            Open Experience
+          </button>
+        }
+      >
+        Resumes are built only from what you add there: upload your resume, import GitHub repos, or type it in.
       </Empty>
     );
 
@@ -256,7 +262,7 @@ function GapReport({ view, records, onChange }: { view: View; records: VaultReco
   if (!view.gaps.length)
     return (
       <Card title="Gap report">
-        <p className="small ok-text">Every skill this job lists is backed by something in your Vault.</p>
+        <p className="small ok-text">Every skill this job lists is backed by something in your Experience.</p>
       </Card>
     );
 
@@ -265,7 +271,7 @@ function GapReport({ view, records, onChange }: { view: View; records: VaultReco
     try {
       if (a === "yes") {
         const rid = choice[g.skill] ?? g.recordId ?? candidates[0]?.id;
-        if (!rid) throw new Error("Add a record to your Vault first.");
+        if (!rid) throw new Error("Add something to your Experience first.");
         await addSkillEvidence(rid, g.skill);
         onChange(view.gaps.map((x) => (x.skill === g.skill ? { ...x, answer: "yes", recordId: rid } : x)));
       } else {
@@ -280,7 +286,7 @@ function GapReport({ view, records, onChange }: { view: View; records: VaultReco
   return (
     <Card title={`Gap report · ${view.gaps.length} missing skill${view.gaps.length === 1 ? "" : "s"}`}>
       <p className="small muted">
-        These skills are in the job description but not in your Vault, so they are <strong>not</strong> on the resume. If you really used
+        These skills are in the job description but not in your Experience, so they are <strong>not</strong> on the resume. If you really used
         one, say where and it will be added to that record as evidence.
       </p>
       <ul className="gap-list">
@@ -378,7 +384,7 @@ function ResumePreview({ view, records, onBullets }: { view: View; records: Vaul
       }
     >
       <div className="honesty-bar">
-        <span className="ok-text">✓ {view.bullets.filter((b) => b.status !== "flagged").length} bullets verified against your Vault</span>
+        <span className="ok-text">✓ {view.bullets.filter((b) => b.status !== "flagged").length} bullets verified against your Experience</span>
         {flagged.length > 0 && <span className="bad"> · {flagged.length} flagged (left out of the PDF until you fix them)</span>}
         {overflow && <span className="warn-text"> · Over one page: remove a bullet or two</span>}
       </div>
@@ -431,7 +437,7 @@ function ResumePreview({ view, records, onBullets }: { view: View; records: Vaul
         </div>
       </div>
       <p className="small muted">
-        Hover a bullet to see the Vault line it came from. Employers, titles and dates are copied from your records by code, never written by AI.
+        Hover a bullet to see the Experience line it came from. Employers, titles and dates are copied from your records by code, never written by AI.
       </p>
     </Card>
   );

@@ -6,16 +6,18 @@
     "node": "22"
   },
   "scripts": {
-    "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --format=cjs --outfile=lib/index.js --external:firebase-admin --external:firebase-functions --sourcemap",
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --format=cjs --outfile=lib/index.js --external:firebase-admin --external:firebase-functions --external:pdfkit --sourcemap",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@google/genai": "3.2.0",
     "firebase-admin": "^14.5.1",
-    "firebase-functions": "^7.4.0"
+    "firebase-functions": "^7.4.0",
+    "pdfkit": "0.20.2"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
+    "@types/pdfkit": "0.17.7",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
   }

@@ -331,7 +331,7 @@ function FitSummary({ fit, open, onToggle }: { fit: QuickFit; open: boolean; onT
             <p className="small"><span className="muted">Close: </span>{fit.related.map((r) => `${r.skill} (you know ${r.via})`).join("; ")}</p>
           )}
           {fit.missing.length > 0 && <p className="small"><span className="muted">Lacking: </span>{fit.missing.join(", ")}</p>}
-          {fit.unproven.length > 0 && <p className="small"><span className="muted">Needs proof in your Vault: </span>{fit.unproven.join(", ")}</p>}
+          {fit.unproven.length > 0 && <p className="small"><span className="muted">Needs proof in your Experience: </span>{fit.unproven.join(", ")}</p>}
           {fit.topRecords.length > 0 && <p className="small"><span className="muted">Put on your resume: </span>{fit.topRecords.map((r) => r.title).join(", ")}</p>}
           <p className="small muted">Read by {fit.analysis.source === "ai" ? "AI (Gemini) on the server" : "rules"} from the posting.</p>
         </div>

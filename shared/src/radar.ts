@@ -144,8 +144,10 @@ export function buildNewJobsEmail(
   dashboardUrl: string,
   /** Per job id: which of the user's projects fit and what's missing (from quickFit). */
   fits: Record<string, QuickFit> = {},
-  opts: { unsubscribeUrl?: string; more?: number; test?: boolean } = {},
+  opts: { unsubscribeUrl?: string; more?: number; test?: boolean; resumes?: Record<string, string> } = {},
 ): MailDoc {
+  const resumes = opts.resumes ?? {};
+  const attached = Object.keys(resumes).length;
   const sorted = [...jobs].sort((a, b) => (b.job.postedAt ?? 0) - (a.job.postedAt ?? 0));
   const first = sorted[0].job;
   const subject =
@@ -157,12 +159,14 @@ export function buildNewJobsEmail(
   const deepLink = (id: string) => `${base}/open?job=${encodeURIComponent(id)}`;
 
   const text = [
-    `Dibs found ${sorted.length} new job${sorted.length === 1 ? "" : "s"} matching your filters:`,
+    `Dibs found ${sorted.length} new job${sorted.length === 1 ? "" : "s"} matching your profile:`,
+    ...(attached ? [`A one-page resume for ${attached === 1 ? "this role is" : "each of the top roles is"} attached. It uses your Experience word for word; nothing is added.`] : []),
     "",
     ...sorted.flatMap(({ id, job }) => [
       `• ${job.title} | ${job.company}${job.location ? ` | ${job.location}` : ""}`,
       `  ${describeAge(job, now)}`,
       ...fitText(fits[id]),
+      ...(resumes[id] ? [`  Resume attached: ${resumes[id]}`] : []),
       `  Apply (official): ${job.applyUrl}`,
       `  Open in Dibs: ${deepLink(id)}`,
       "",
@@ -181,6 +185,7 @@ export function buildNewJobsEmail(
         <div style="color:#555;margin:2px 0 6px">${esc(job.company)}${job.location ? ` · ${esc(job.location)}` : ""}</div>
         <div style="color:#4b7a0c;font-weight:600;font-size:13px;margin-bottom:10px">${esc(describeAge(job, now))}</div>
         ${fitHtml(fits[id])}
+        ${resumes[id] ? `<div style="font-size:13px;color:#333;margin:0 0 10px"> Resume attached: <strong>${esc(resumes[id])}</strong></div>` : ""}
         <a href="${esc(job.applyUrl)}" style="background:#a6e22e;color:#0f1406;text-decoration:none;padding:8px 14px;border-radius:5px;font-weight:600;display:inline-block">Apply on official site</a>
         <a href="${esc(deepLink(id))}" style="color:#4b7a0c;margin-left:12px;font-weight:600">Tailor resume in Dibs</a>
       </td></tr>`,
@@ -190,7 +195,7 @@ export function buildNewJobsEmail(
   const html = `<!doctype html><html><body style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f7f7f4;margin:0;padding:24px">
   <table role="presentation" width="100%" style="max-width:560px;margin:0 auto;background:#fff;border-radius:10px;padding:20px 24px">
     <tr><td style="font-size:13px;color:#888;text-transform:uppercase;letter-spacing:.05em">Dibs</td></tr>
-    <tr><td style="font-size:20px;font-weight:700;padding:6px 0 4px">${sorted.length} new job${sorted.length === 1 ? "" : "s"} for you</td></tr>
+    <tr><td style="font-size:20px;font-weight:700;padding:6px 0 4px">${sorted.length} new job${sorted.length === 1 ? "" : "s"} for you</td></tr>${attached ? `<tr><td style="font-size:13px;color:#555;padding-bottom:6px">A one-page resume for ${attached === 1 ? "this role is" : "each of the top roles is"} attached. It uses your Experience word for word; nothing is added.</td></tr>` : ""}
     ${rows}
     <tr><td style="color:#888;font-size:12px;padding-top:14px">Apply links go to the company's own careers site / applicant tracking system only.
     <a href="${esc(base)}/?tab=profile" style="color:#888">Change what you're alerted about</a>${

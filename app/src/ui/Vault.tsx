@@ -83,7 +83,7 @@ export function Vault() {
             </div>
           }
         >
-          Add jobs, internships, projects and education with their stack, responsibilities and outcomes.
+          Add jobs, internships, projects and education with the skills you used, what you did, and the results.
         </Empty>
       ) : (
         groups
@@ -223,8 +223,9 @@ function RecordForm({ initial, id, onDone }: { initial: NewVaultRecord; id?: str
         {kind !== "education" && (
           <>
             <label className="field">
-              <span>Stack (comma separated)</span>
-              <input className="input" value={stack} onChange={(e) => setStack(e.target.value)} placeholder="TypeScript, React, PostgreSQL, Docker" />
+              <span>Skills used (comma separated)</span>
+              <input className="input" value={stack} onChange={(e) => setStack(e.target.value)} placeholder="e.g. Python, SQL" />
+              <span className="small muted">Only skills you actually used here. Fit scores and resumes count a skill only where it's listed.</span>
             </label>
             <label className="field">
               <span>Responsibilities (one per line)</span>

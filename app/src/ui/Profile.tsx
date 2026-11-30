@@ -218,7 +218,7 @@ function TestAlert() {
           setError(null);
           try {
             const r = await sendTestAlert();
-            setMsg(`Sent to ${r.sentTo} with ${r.jobs} job${r.jobs === 1 ? "" : "s"} from your Jobs tab.`);
+            setMsg(`Sent to ${r.sentTo}: ${r.jobs} job${r.jobs === 1 ? "" : "s"}${r.resumes ? `, ${r.resumes} resume${r.resumes === 1 ? "" : "s"} attached` : " (add Experience to get resumes attached)"}.`);
             setState("sent");
           } catch (e) {
             setError(e);

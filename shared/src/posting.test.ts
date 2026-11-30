@@ -267,3 +267,41 @@ describe("freshness window (1 minute to 2 days)", () => {
     expect(p.newMatches.map((u) => u.job.externalId).sort()).toEqual(["b", "undated"]);
   });
 });
+
+import { autoResumeText, buildAutoResume } from "./autoresume";
+import { sourceLines as srcLines } from "./honesty";
+
+describe("automatic resume for a role (word for word from Experience)", () => {
+  const recs: VaultRecord[] = [
+    rec("intern", { kind: "experience", title: "Software Engineer Intern", org: "Acme", start: "2025-06", end: "2025-08", stack: ["Python", "PostgreSQL"], responsibilities: ["Built a Python service for billing", "Wrote onboarding docs", "Tuned PostgreSQL queries for reports"] }),
+    rec("ta", { kind: "experience", title: "Teaching Assistant", org: "State U", start: "2024-01", end: "2024-12", stack: [], responsibilities: ["Graded weekly labs"] }),
+    rec("ml", { title: "Image classifier", stack: ["PyTorch"], responsibilities: ["Trained a CNN on 10k images"] }),
+    rec("api", { title: "Orders API", stack: ["Java", "Kafka"], responsibilities: ["Designed REST endpoints in Java", "Published order events to Kafka"] }),
+    rec("deg", { kind: "education", title: "B.S. Computer Science", org: "State U", start: "2022", end: "2026", stack: [] }),
+  ];
+  const fit = quickFit({ title: "Backend Engineer", description: "Requirements: Python, Java, Kafka and PostgreSQL." }, recs, { skills: [] });
+  const r = buildAutoResume({ title: "Backend Engineer", company: "Acme" }, fit, recs, { name: "Sam Lee", email: "sam@example.com" });
+
+  it("copies lines word for word and never adds any", () => {
+    for (const e of [...r.experience, ...r.projects, ...r.education]) {
+      const src = srcLines(recs.find((x) => x.id === e.recordId)!);
+      for (const l of e.lines) expect(src).toContain(l);
+    }
+  });
+  it("picks relevant projects only, and keeps work history", () => {
+    expect(r.projects.map((p) => p.recordId)).toEqual(["api"]);
+    expect(r.experience.map((e) => e.recordId)).toEqual(["intern", "ta"]);
+    expect(r.education.map((e) => e.recordId)).toEqual(["deg"]);
+  });
+  it("prefers lines that mention the posting's skills, keeping their order", () => {
+    const busy = rec("busy", { kind: "experience", title: "Engineer", org: "Co", start: "2023", end: "2024", stack: ["Python"],
+      responsibilities: ["Ran standups", "Wrote Python ETL jobs", "Organized offsites", "Mentored interns", "Moved reports to PostgreSQL", "Planned sprints"] });
+    const r2 = buildAutoResume({ title: "x", company: "y" }, fit, [busy], { name: "n", email: "e" });
+    expect(r2.experience[0].lines).toEqual(["Ran standups", "Wrote Python ETL jobs", "Organized offsites", "Moved reports to PostgreSQL"]);
+  });
+  it("lists only skills the chosen entries show", () => {
+    expect(r.skills).toEqual(expect.arrayContaining(["Python", "Java", "Kafka", "PostgreSQL"]));
+    expect(r.skills).not.toContain("PyTorch");
+    expect(autoResumeText(r)).toContain("Orders API");
+  });
+});

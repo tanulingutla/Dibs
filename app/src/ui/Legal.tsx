@@ -44,7 +44,7 @@ export function Privacy() {
         <li>Your first and last name, email address and date of birth, which you give when you create an account. Your date of birth is used only to confirm you're old enough to use {APP_NAME}.</li>
         <li>Your password is handled by Firebase Authentication (Google). We never see or store it.</li>
         <li>When you accepted the Terms of Use and this Privacy Policy, and which version.</li>
-        <li>What you enter: target roles, level, locations, skills, work-authorization preference, resume header, and the experience, project and education records in your Vault.</li>
+        <li>What you enter: target roles, level, locations, skills, work-authorization preference, resume header, and the jobs, projects and education in your Experience.</li>
         <li>The companies you follow, the job postings that matched, your applications and their status history, resumes you generate, and the reasons you give when you dismiss a job.</li>
       </ul>
       <p>
@@ -54,7 +54,7 @@ export function Privacy() {
 
       <h2>Resume files and GitHub</h2>
       <p>
-        A resume PDF you upload is read in your browser; the file itself is not uploaded. The extracted text is turned into Vault records
+        A resume PDF you upload is read in your browser; the file itself is not uploaded. The extracted text is turned into Experience entries
         that you review before saving. GitHub import reads only public repository information (name, description, languages, topics,
         README) from GitHub's public API.
       </p>
@@ -62,8 +62,8 @@ export function Privacy() {
       <h2>AI processing</h2>
       <ul>
         <li>When your browser supports it, AI features run on your device with Gemini Nano and nothing is sent for them.</li>
-        <li>Otherwise the request (for example, a job description and the Vault record being matched) is sent to Google's Gemini API through Firebase AI Logic. Every result shows whether it ran on your device or in the cloud.</li>
-        <li>Our server uses Gemini to read public job postings and to compare them with your Vault records, so alerts can show your fit.</li>
+        <li>Otherwise the request (for example, a job description and the Experience entry being matched) is sent to Google's Gemini API through Firebase AI Logic. Every result shows whether it ran on your device or in the cloud.</li>
+        <li>Our server uses Gemini to read public job postings and to compare them with your Experience, so alerts can show your fit and include a resume built from your own entries.</li>
         <li>Private mode (in Settings) keeps every AI request on your device.</li>
       </ul>
 
@@ -125,7 +125,7 @@ export function Terms() {
       <h2>Your content</h2>
       <p>
         You own what you enter. You're responsible for making sure your resume and applications are accurate. {APP_NAME} flags claims it
-        can't trace to your Vault, but you should review everything before you send it.
+        can't trace to your Experience, but you should review everything before you send it.
       </p>
 
       <h2>Job postings and AI</h2>
