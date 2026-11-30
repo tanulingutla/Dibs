@@ -33,6 +33,35 @@ async function fitsFor(uid: string, matches: Upsert[], user: FitUser): Promise<R
   }
 }
 
+/**
+ * "Send me a test alert": the same email a real alert would be, built from up to 3 jobs already on the
+ * user's radar, sent to their verified address. Limited to once per 10 minutes per user.
+ */
+export async function sendTestAlert(uid: string, getUser: RunCtx["getUser"]): Promise<{ sentTo: string; jobs: number }> {
+  const user = await getUser(uid);
+  if (!user.email) throw new Error("Your account has no verified email address.");
+  const stateRef = db().doc(`users/${uid}/private/alerts`);
+  const last = ((await stateRef.get()).data()?.lastTestAt as number | undefined) ?? 0;
+  if (Date.now() - last < 10 * 60_000) throw new Error("You can send one test alert every 10 minutes.");
+  const snap = await db().collection(`users/${uid}/jobs`).where("dismissed", "==", false).orderBy("firstSeenAt", "desc").limit(3).get();
+  if (snap.empty) throw new Error("Add a company first, so there's a job on your radar to put in the test alert.");
+  const jobs: Upsert[] = snap.docs.map((d) => ({ id: d.id, job: d.data() as Upsert["job"] }));
+  const fits = await fitsFor(uid, jobs, user.fit);
+  const base = DASHBOARD_URL.value().replace(/\/$/, "");
+  const token = await unsubscribeToken(uid);
+  const unsubscribeUrl = `${base}/api/unsubscribe?u=${encodeURIComponent(uid)}&t=${encodeURIComponent(token)}`;
+  const mail = buildNewJobsEmail(user.email, jobs, Date.now(), base, fits, { unsubscribeUrl, test: true });
+  await db().collection("mail").add({
+    ...mail,
+    message: { ...mail.message, headers: { "List-Unsubscribe": `<${unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } },
+    uid,
+    test: true,
+    createdAt: FieldValue.serverTimestamp(),
+  });
+  await stateRef.set({ lastTestAt: Date.now() }, { merge: true });
+  return { sentTo: user.email, jobs: jobs.length };
+}
+
 export async function sendEmails(ctx: RunCtx): Promise<number> {
   let sent = 0;
   const base = DASHBOARD_URL.value().replace(/\/$/, "");

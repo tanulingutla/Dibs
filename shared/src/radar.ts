@@ -130,14 +130,15 @@ export function buildNewJobsEmail(
   dashboardUrl: string,
   /** Per job id: which of the user's projects fit and what's missing (from quickFit). */
   fits: Record<string, QuickFit> = {},
-  opts: { unsubscribeUrl?: string; more?: number } = {},
+  opts: { unsubscribeUrl?: string; more?: number; test?: boolean } = {},
 ): MailDoc {
   const sorted = [...jobs].sort((a, b) => (b.job.postedAt ?? 0) - (a.job.postedAt ?? 0));
   const first = sorted[0].job;
   const subject =
-    sorted.length === 1
+    (opts.test ? "[Test] " : "") +
+    (sorted.length === 1
       ? `New: ${first.title} at ${first.company} (${formatAgo(first.postedAt, now, first.postedAtPrecision)})`
-      : `${sorted.length} new matching jobs, incl. ${first.title} at ${first.company}`;
+      : `${sorted.length} new matching jobs, incl. ${first.title} at ${first.company}`);
   const base = dashboardUrl.replace(/\/$/, "");
   const deepLink = (id: string) => `${base}/open?job=${encodeURIComponent(id)}`;
 

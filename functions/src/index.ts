@@ -15,12 +15,12 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { onDocumentCreated, onDocumentDeleted } from "firebase-functions/v2/firestore";
-import { onRequest } from "firebase-functions/v2/https";
+import { HttpsError, onCall, onRequest } from "firebase-functions/v2/https";
 import * as v1 from "firebase-functions/v1";
 import { logger } from "firebase-functions";
 import type { CompanyDoc } from "../../shared/src/index";
 import { backfillFeeds, followCompany, MAX_AI_PER_RUN, pollDueFeeds, unfollowCompany, type RunCtx } from "./feeds";
-import { sendEmails } from "./notify";
+import { sendEmails, sendTestAlert } from "./notify";
 import { checkUnsubscribeToken, defaultFilters, userLoader } from "./users";
 
 initializeApp();
@@ -126,6 +126,16 @@ export const cleanup = onSchedule({ schedule: "every day 04:00", region: REGION,
     n++;
   }
   logger.info(`cleanup removed ${n} documents`);
+});
+
+/** "Send me a test alert" from the Profile page (signed-in users only). */
+export const testAlert = onCall({ region: REGION, timeoutSeconds: 60 }, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  try {
+    return await sendTestAlert(req.auth.uid, userLoader(await defaultFilters()));
+  } catch (e) {
+    throw new HttpsError("failed-precondition", (e as Error).message);
+  }
 });
 
 /** One-click unsubscribe (GET from the email link, POST from mail apps' List-Unsubscribe button). */

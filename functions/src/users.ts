@@ -22,6 +22,8 @@ export interface UserCtx {
   filters: RadarFilters;
 }
 
+let warnedRc = false;
+
 /** Default radar filters come from the Remote Config *server* template (falls back to built-ins). */
 export async function defaultFilters(): Promise<RadarFilters> {
   const defaults = { default_title_keywords: "engineer,developer", default_locations: "", default_exclude_keywords: "" };
@@ -34,7 +36,9 @@ export async function defaultFilters(): Promise<RadarFilters> {
       excludeKeywords: parseList(cfg.getString("default_exclude_keywords")),
     };
   } catch (e) {
-    logger.warn("Remote Config server template unavailable; using built-in defaults", e);
+    // No server template published yet is normal; say so once per instance, not every run.
+    if (!warnedRc) logger.info(`Remote Config server template not available (${(e as Error).message.slice(0, 80)}); using built-in defaults`);
+    warnedRc = true;
     return { titleKeywords: parseList(defaults.default_title_keywords), locations: [], excludeKeywords: [] };
   }
 }

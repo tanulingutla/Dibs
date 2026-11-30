@@ -3,5 +3,11 @@
     "default": "earlybird-hackathon"
   },
   "targets": {},
-  "etags": {}
+  "etags": {
+    "earlybird-hackathon": {
+      "extensionInstances": {
+        "firestore-send-email": "832c1adaae4adfcc2ce92d02d1b82071518a8ac83a59c9b341254c176dbbdb4b"
+      }
+    }
+  }
 }

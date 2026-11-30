@@ -8,6 +8,7 @@ import { ImportCard } from "./Vault";
 import { GitHubImport } from "./GitHubImport";
 import { useNav } from "./nav";
 import { auth } from "../firebase/auth";
+import { sendTestAlert } from "../data/alerts";
 
 type FullProfile = UserProfile & { notify: boolean; notifyEmail: string };
 
@@ -169,6 +170,7 @@ export function Profile() {
             <span>Email alerts</span>
             <Toggle checked={p.notify} onChange={(v) => setP({ ...p, notify: v })} label="Email me new matching jobs" />
             {p.notify && <span className="small muted">Sent to {auth().currentUser?.email ?? "your sign-in email"}. Every email has a one-click unsubscribe link.</span>}
+            {p.notify && <TestAlert />}
           </div>
           <div className="row">
             <button className="btn btn--primary btn--sm" onClick={save} disabled={busy || !roleList.length}>
@@ -220,5 +222,36 @@ export function Profile() {
         </button>
       </Card>
     </>
+  );
+}
+
+function TestAlert() {
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  return (
+    <div className="row row--tight">
+      <button
+        className="btn btn--sm"
+        disabled={state === "sending"}
+        onClick={async () => {
+          setState("sending");
+          setError(null);
+          try {
+            const r = await sendTestAlert();
+            setMsg(`Sent to ${r.sentTo} with ${r.jobs} job${r.jobs === 1 ? "" : "s"} from your radar. It usually arrives within a minute.`);
+            setState("sent");
+          } catch (e) {
+            setError(e);
+            setState("idle");
+          }
+        }}
+      >
+        {state === "sending" && <Spinner label="Sending" />}
+        Send me a test alert
+      </button>
+      {state === "sent" && <span className="small ok-text">{msg}</span>}
+      {error ? <ErrorNote error={error} /> : null}
+    </div>
   );
 }
