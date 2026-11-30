@@ -386,3 +386,86 @@ describe("filling one page", () => {
     expect(st.sectionOrder).toEqual(["education", "experience", "project", "skills"]);
   });
 });
+
+import { applicationForm, fieldKey, pickOption, planForm, EMPTY_APPLY_ANSWERS } from "./autoapply";
+
+describe("auto-apply form planning", () => {
+  const person = { firstName: "Sam", lastName: "Lee", email: "sam@example.com" };
+  const answers = { ...EMPTY_APPLY_ANSWERS, phone: "555-010-0000", linkedin: "linkedin.com/in/sam", needsSponsorship: true, authorizedToWork: true, eeo: { ...EMPTY_APPLY_ANSWERS.eeo, gender: "Female" } };
+  const f = (id: string, label: string, kind: string, options: string[] = [], required = true) => ({ id, label, kind: kind as never, options, required });
+
+  it("maps labels to saved answers", () => {
+    expect(fieldKey("First Name*")).toBe("firstName");
+    expect(fieldKey("Will you now or in the future require employment visa sponsorship?")).toBe("sponsorship");
+    expect(fieldKey("Are you legally authorized to work in the United States?")).toBe("authorized");
+    expect(fieldKey("LinkedIn Profile")).toBe("linkedin");
+    expect(fieldKey("Why Anthropic?")).toBeNull();
+  });
+  it("picks matching options, including yes/no and decline", () => {
+    expect(pickOption("Yes", ["Yes", "No"])).toBe("Yes");
+    expect(pickOption("Decline to self-identify", ["Male", "Female", "I don't wish to answer"])).toBe("I don't wish to answer");
+    expect(pickOption("Female", ["Male", "Female", "Decline to self-identify"])).toBe("Female");
+  });
+  it("plans a real-looking form and leaves essay questions for AI", () => {
+    const { plan, unknown } = planForm(
+      [
+        f("1", "First Name*", "text"),
+        f("2", "Email*", "email"),
+        f("3", "Attach", "file"),
+        f("4", "Do you require visa sponsorship?*", "combobox", ["Yes", "No"]),
+        f("5", "Gender", "radio", ["Male", "Female", "Decline to self-identify"], false),
+        f("6", "Veteran Status", "select", ["I am not a protected veteran", "I decline to self-identify for protected veteran status"], false),
+        f("7", "Why Anthropic?*", "textarea"),
+        f("8", "I agree to the privacy notice", "checkbox", ["Yes"]),
+      ],
+      answers,
+      person,
+    );
+    const by = Object.fromEntries(plan.map((p) => [p.id, p]));
+    expect(by["1"].value).toBe("Sam");
+    expect(by["2"].value).toBe("sam@example.com");
+    expect(by["3"].resume).toBe(true);
+    expect(by["4"].value).toBe("Yes");
+    expect(by["5"].value).toBe("Female");
+    expect(by["6"].value).toBe("I decline to self-identify for protected veteran status");
+    expect(by["8"].values).toEqual(["Yes"]);
+    expect(unknown.map((u) => u.id)).toEqual(["7"]);
+  });
+  it("builds the official form URL for supported job systems only", () => {
+    expect(applicationForm({ feed: "greenhouse:anthropic", externalId: "123", applyUrl: "" })?.url).toBe("https://job-boards.greenhouse.io/embed/job_app?for=anthropic&token=123");
+    expect(applicationForm({ feed: "lever:palantir", externalId: "abc", applyUrl: "" })?.url).toBe("https://jobs.lever.co/palantir/abc/apply");
+    expect(applicationForm({ feed: "workday:x/y", externalId: "1", applyUrl: "" })).toBeNull();
+  });
+});
+
+describe("auto-apply: agreements, EEO by options, yes/no wording", () => {
+  const person = { firstName: "Sam", lastName: "Lee", email: "sam@example.com" };
+  const f = (id: string, label: string, kind: string, options: string[] = [], required = true) => ({ id, label, kind: kind as never, options, required });
+
+  it("accepts a single-option agreement dropdown", () => {
+    const { plan, unknown } = planForm(
+      [f("a", "Agreement to Arbitrate", "combobox", ["I understand and agree to the terms of the Agreement to Arbitrate set forth above."])],
+      EMPTY_APPLY_ANSWERS,
+      person,
+    );
+    expect(unknown).toHaveLength(0);
+    expect(plan[0].value).toMatch(/^I understand and agree/);
+  });
+
+  it("never auto-accepts a yes/no question, even if it mentions a policy", () => {
+    const { plan, unknown } = planForm([f("p", "AI Policy for Application", "combobox", ["Yes", "No"])], EMPTY_APPLY_ANSWERS, person);
+    expect(plan).toHaveLength(0);
+    expect(unknown.map((u) => u.id)).toEqual(["p"]);
+  });
+
+  it("recognises a mislabeled race group by its options and declines when unsaved", () => {
+    const opts = ["American Indian or Alaska Native", "Asian", "Black or African American", "White", "Two or More Races", "Decline to self-identify"];
+    const { plan } = planForm([f("r", "Two or More Races (Not Hispanic or Latino)", "radio", opts, false)], EMPTY_APPLY_ANSWERS, person);
+    expect(plan[0].value).toBe("Decline to self-identify");
+  });
+
+  it("matches yes/no answers worded differently from the options", () => {
+    expect(pickOption("No, I do not have a disability", ["Yes, I have a disability", "No, I don't have a disability", "I don't wish to answer"])).toBe("No, I don't have a disability");
+    expect(fieldKey("Country")).toBe("country");
+  });
+});

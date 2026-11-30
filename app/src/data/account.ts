@@ -12,7 +12,7 @@ function uid(): string {
 export async function deleteAllMyData(): Promise<number> {
   const { db } = getFirebase();
   let n = 0;
-  for (const sub of ["applications", "companies", "jobs", "vault", "resumes", "private"]) {
+  for (const sub of ["applications", "companies", "jobs", "vault", "resumes", "private", "autoApply"]) {
     const snap = await getDocs(collection(db, "users", uid(), sub));
     for (let i = 0; i < snap.docs.length; i += 400) {
       const b = writeBatch(db);

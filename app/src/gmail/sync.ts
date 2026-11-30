@@ -61,6 +61,7 @@ function uid() {
 
 export async function gmailToken(interactive: boolean): Promise<string> {
   if (!IS_EXTENSION) throw new Error("Gmail sync runs in the Chrome extension, so email never leaves your device.");
+  if (!chrome.identity) throw new Error("Gmail sync isn't available in this version of the extension.");
   const res = await chrome.identity.getAuthToken({ interactive, scopes: ["openid", "email", "profile", GMAIL_SCOPE] });
   if (!res?.token) throw new Error("Gmail access was not granted.");
   if (res.grantedScopes && !res.grantedScopes.includes(GMAIL_SCOPE)) throw new Error("Gmail read access was not granted.");

@@ -13,7 +13,13 @@ function extensionManifest(env: Record<string, string>): Plugin {
     generateBundle() {
       const manifest = JSON.parse(readFileSync(resolve(here, "extension/manifest.json"), "utf8"));
       if (env.VITE_EXTENSION_OAUTH_CLIENT_ID) manifest.oauth2.client_id = env.VITE_EXTENSION_OAUTH_CLIENT_ID;
-      else console.warn("\n[manifest] VITE_EXTENSION_OAUTH_CLIENT_ID is empty: Google sign-in in the extension will fail.\n");
+      else {
+        // No OAuth client: ship without the Google-account features (Gmail sync) rather than a placeholder.
+        delete manifest.oauth2;
+        manifest.permissions = manifest.permissions.filter((p: string) => p !== "identity");
+        manifest.host_permissions = manifest.host_permissions.filter((h: string) => !h.includes("gmail.googleapis.com"));
+        console.warn("\n[manifest] VITE_EXTENSION_OAUTH_CLIENT_ID is empty: built without Gmail sync.\n");
+      }
       if (env.VITE_EXTENSION_KEY) manifest.key = env.VITE_EXTENSION_KEY;
       // Let the hosted dashboard hand deep links (from new-job emails) to the extension.
       if (env.VITE_DASHBOARD_URL) {

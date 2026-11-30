@@ -18,7 +18,7 @@ const SIZES = {
   tablet: { width: 820, height: 1180, deviceScaleFactor: 1, isMobile: true, hasTouch: true },
   laptop: { width: 1440, height: 900, deviceScaleFactor: 1 },
 };
-const TABS = ["profile", "radar", "tracker", "resume", "vault", "insights", "ask", "settings"];
+const TABS = ["profile", "radar", "tracker", "autoapply", "resume", "vault", "insights", "ask", "settings"];
 
 const chrome = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe"].find(existsSync);
 if (!chrome) throw new Error("Chrome not found");

@@ -28,12 +28,12 @@ const MAX_JOBS_PER_EMAIL = 15;
 /** Resume PDFs attached per email (one per role, best fits first). */
 const MAX_RESUMES_PER_EMAIL = 5;
 
-interface FitResult {
+export interface FitResult {
   fits: Record<string, QuickFit>;
   records: VaultRecord[];
 }
 
-async function fitsFor(uid: string, matches: Upsert[], user: FitUser): Promise<FitResult> {
+export async function fitsFor(uid: string, matches: Upsert[], user: FitUser): Promise<FitResult> {
   try {
     const snap = await db().collection(`users/${uid}/vault`).get();
     const records = snap.docs.map((d) => ({ ...(d.data() as VaultRecord), id: d.id }));
@@ -55,7 +55,7 @@ async function fitsFor(uid: string, matches: Upsert[], user: FitUser): Promise<F
 }
 
 /** Name and contact line for the resume: the resume header from Experience, else the account details. */
-async function contactFor(uid: string, user: UserCtx): Promise<ResumeContact> {
+export async function contactFor(uid: string, user: UserCtx): Promise<ResumeContact> {
   const d = (await db().doc(`users/${uid}`).get()).data() ?? {};
   const h = (d.resumeHeader ?? {}) as Partial<ResumeContact>;
   const name = h.name?.trim() || [d.firstName, d.lastName].filter(Boolean).join(" ") || (d.displayName as string) || "";
@@ -65,7 +65,7 @@ async function contactFor(uid: string, user: UserCtx): Promise<ResumeContact> {
 const safe = (s: string) => s.replace(/[^\w .()-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
 
 /** A resume PDF for each of the best-fitting roles (only when the user has Experience entries). */
-async function resumesFor(uid: string, user: UserCtx, jobs: Upsert[], fit: FitResult) {
+export async function resumesFor(uid: string, user: UserCtx, jobs: Upsert[], fit: FitResult) {
   const attachments: { filename: string; content: string; encoding: "base64"; contentType: string }[] = [];
   const names: Record<string, string> = {};
   if (!fit.records.length) return { attachments, names };

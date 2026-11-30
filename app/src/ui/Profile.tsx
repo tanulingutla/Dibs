@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { expandRoles, parseList, roleFamiliesFor, SENIORITY_EXCLUDES, type UserProfile } from "@earlybird/shared";
+import { expandRoles, parseList, roleFamiliesFor, type UserProfile } from "@earlybird/shared";
 import { loadProfile, saveProfile } from "../data/profile";
 import { useVault } from "../data/vault";
 import { useCompanies } from "../data/radar";
@@ -72,8 +72,7 @@ export function Profile() {
             <span>Roles</span>
             <input className="input" value={roles} onChange={(e) => setRoles(e.target.value)} placeholder="e.g. Software Engineer, Data Analyst" />
             <span className="small muted">
-              Separate with commas. A job matches when its title contains one of these
-              {roleFamiliesFor(roleList).length > 0 && extraRoles.length > 0 ? ` or a common synonym (${extraRoles.slice(0, 4).join(", ")}…)` : ""}.
+              Separate with commas. Similar titles count too{roleFamiliesFor(roleList).length > 0 && extraRoles.length > 0 ? ` (${extraRoles.slice(0, 3).join(", ")}…)` : ""}.
             </span>
           </label>
 
@@ -86,7 +85,7 @@ export function Profile() {
                 </button>
               ))}
             </div>
-            {SENIORITY_EXCLUDES[p.seniority].length > 0 && <span className="small muted">Hides titles with: {SENIORITY_EXCLUDES[p.seniority].join(", ")}</span>}
+
           </div>
 
           <label className="field">
@@ -98,14 +97,16 @@ export function Profile() {
           <label className="field">
             <span>Your skills</span>
             <input className="input" value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="e.g. Python, SQL, React" />
-            <span className="small muted">Fit scores count a skill as proven only when something in your Experience shows it.</span>
+
           </label>
 
-          <label className="field">
-            <span>Never show titles containing</span>
-            <input className="input" value={excludes} onChange={(e) => setExcludes(e.target.value)} />
-            <span className="small muted">"Not interested" on a job can add words here.</span>
-          </label>
+          <details className="more">
+            <summary>More filters</summary>
+            <label className="field">
+              <span>Never show titles containing</span>
+              <input className="input" value={excludes} onChange={(e) => setExcludes(e.target.value)} placeholder="e.g. manager, contract" />
+            </label>
+          </details>
 
           <div className="field">
             <span>Work authorization</span>
@@ -160,7 +161,7 @@ export function Profile() {
                     </button>
                   ))}
                 </div>
-                <span className="small muted">Fit combines skills (required ones count double), years of experience and level.</span>
+
               </div>
               <TestAlert />
             </>

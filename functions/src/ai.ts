@@ -169,3 +169,22 @@ export async function recordEmbeddings(uid: string, records: VaultRecord[]): Pro
   for (const r of records) if (cached[r.id]) out.set(r.id, cached[r.id].v);
   return out;
 }
+
+/**
+ * Structured JSON from Gemini for server features (e.g. answering application questions). Returns null
+ * when AI is off or the call fails; callers then fall back to "Needs you".
+ */
+export async function generateJson<T>(system: string, prompt: string, schema: object): Promise<T | null> {
+  if (!enabled()) return null;
+  try {
+    const res = await genai().models.generateContent({
+      model: AI_MODEL.value(),
+      contents: prompt,
+      config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: schema, temperature: 0.2, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } },
+    });
+    return JSON.parse(res.text ?? "null") as T;
+  } catch (e) {
+    logger.warn(`generateJson failed: ${(e as Error).message.slice(0, 300)}`);
+    return null;
+  }
+}

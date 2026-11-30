@@ -323,3 +323,11 @@ a.btn { text-decoration: none; }
 .paper .paper__bullets { list-style: none; margin: 2px 0 0; padding: 0; }
 .paper .paper__bullets li { display: grid; grid-template-columns: 14px 1fr auto; align-items: baseline; }
 .pb__glyph { color: #111; }
+
+/* ---------- tucked-away options ---------- */
+details.more { width: 100%; }
+details.more > summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 550; padding: 4px 0; width: fit-content; }
+details.more > summary:hover { color: var(--text); }
+details.more[open] > summary { margin-bottom: 8px; }
+.skill-legend .chip { font-size: 11px; padding: 0 6px; }
+@media (min-width: 721px) { .field > .seg { align-self: flex-start; } }

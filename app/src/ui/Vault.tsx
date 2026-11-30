@@ -57,8 +57,6 @@ export function Vault() {
         <p className="muted small">Upload your resume, import GitHub repos, or add a job, project or degree yourself.</p>
       </Card>
 
-      <HeaderCard />
-      <StyleCard />
       {importing && !editing && <ImportCard onDone={() => setImporting(false)} />}
       {github && !editing && <GitHubImport onDone={() => setGithub(false)} />}
       {editing && <RecordForm initial={editing.rec} id={editing.id} onDone={() => setEditing(null)} />}
@@ -257,7 +255,7 @@ function RecordForm({ initial, id, onDone }: { initial: NewVaultRecord; id?: str
   );
 }
 
-function HeaderCard() {
+export function HeaderCard() {
   const [h, setH] = useState<ResumeHeader | null>(null);
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -435,7 +433,7 @@ export function ImportCard({ onDone }: { onDone: () => void }) {
 }
 
 /** The look of your own resume, used for every resume Dibs makes (preview, Export PDF, email attachments). */
-function StyleCard() {
+export function StyleCard() {
   const [style, setStyle] = useState<ResumeStyle | null>(null);
   const [saved, setSaved] = useState(false);
   useEffect(() => {

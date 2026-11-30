@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Dibs: new job alerts",
+  "name": "Dibs: job alerts and auto-apply",
   "short_name": "Dibs",
   "version": "0.1.0",
-  "description": "Catch new jobs within minutes, apply with an honest tailored resume, and track everything. Hybrid on-device AI.",
+  "description": "Catch new jobs within minutes and apply automatically with an honest tailored resume. Hybrid on-device AI.",
   "minimum_chrome_version": "139",
   "action": {
     "default_title": "Open Dibs"
@@ -25,7 +25,8 @@
     "identity",
     "storage",
     "tabs",
-    "scripting"
+    "scripting",
+    "alarms"
   ],
   "host_permissions": [
     "https://boards-api.greenhouse.io/*",
@@ -37,7 +38,11 @@
     "https://*.jobs.personio.de/*",
     "https://*.myworkdayjobs.com/*",
     "https://gmail.googleapis.com/*",
-    "https://api.github.com/*"
+    "https://api.github.com/*",
+    "https://job-boards.greenhouse.io/*",
+    "https://boards.greenhouse.io/*",
+    "https://jobs.lever.co/*",
+    "https://jobs.ashbyhq.com/*"
   ],
   "optional_host_permissions": [
     "https://*/*"

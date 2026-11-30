@@ -51,6 +51,8 @@ export function Settings() {
         )}
         {progress !== null && <progress className="progress" max={100} value={progress} />}
         {error ? <ErrorNote error={error} /> : null}
+        <details className="more">
+          <summary>Technical details</summary>
         <table className="table table--compact">
           <tbody>
             <tr><th scope="row">Job skills, scoring, bullets, verification, page scan</th><td>On-device first, cloud fallback</td></tr>
@@ -62,14 +64,12 @@ export function Settings() {
           Cloud models (set in Remote Config): {rcString("cloud_model")} for quick extraction, {rcString("cloud_model_quality")} for writing and fact checks,{" "}
           {rcString("chat_model")} for Ask.
         </p>
+        </details>
       </Card>
 
       <Card title="Privacy">
         <Toggle checked={privateMode} onChange={setPrivateMode} label="Private mode: on-device only" />
-        <p className="muted small">
-          Every AI call uses <code>InferenceMode.ONLY_ON_DEVICE</code> and fails instead of falling back to the cloud. Ask is turned off
-          because tool calling needs the cloud.
-        </p>
+        <p className="muted small">Nothing you enter is sent to cloud AI. Features that need the cloud (like Ask AI) are turned off.</p>
       </Card>
 
       <AccountCard />

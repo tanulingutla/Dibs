@@ -19,6 +19,7 @@ import { usePath } from "./route";
 import { Privacy, Terms } from "./Legal";
 import { Resume } from "./Resume";
 import { Settings } from "./Settings";
+import { AutoApply } from "./AutoApply";
 import { Tracker } from "./Tracker";
 import { Vault } from "./Vault";
 
@@ -136,6 +137,7 @@ function Shell({ user }: { user: User }) {
           {nav.tab === "profile" && <Profile />}
           {nav.tab === "radar" && <Radar />}
           {nav.tab === "tracker" && <TrackerTab />}
+          {nav.tab === "autoapply" && <AutoApply />}
           {nav.tab === "resume" && <Resume key={nav.jobId ?? "none"} />}
           {nav.tab === "vault" && <Vault />}
           {nav.tab === "insights" && <Insights />}

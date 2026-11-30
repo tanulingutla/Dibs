@@ -14,6 +14,7 @@ import {
 import { tailorResume, recheckEdited, type StepId, type StepUpdate, type TailorOutput } from "../ai/resume";
 import type { AiMeta } from "../ai/hybrid";
 import { getJob, useJobs, type Job } from "../data/radar";
+import { HeaderCard, StyleCard } from "./Vault";
 import { addSkillEvidence, listResumes, loadHeader, loadResumeStyle, saveResume, updateResume, useVault, type GapQuestion, type ResumeHeader, type SavedResume } from "../data/vault";
 import { AiBadge } from "./AiBadge";
 import { Card, Empty, ErrorNote, Spinner } from "./common";
@@ -203,6 +204,9 @@ export function Resume() {
           <ResumePreview view={view} records={vault.items} onBullets={(bullets) => patch({ bullets })} />
         </>
       )}
+      <p className="section-label">Resume format</p>
+      <HeaderCard />
+      <StyleCard />
     </>
   );
 }

@@ -18,9 +18,10 @@ import { onDocumentCreated, onDocumentDeleted } from "firebase-functions/v2/fire
 import { HttpsError, onCall, onRequest } from "firebase-functions/v2/https";
 import * as v1 from "firebase-functions/v1";
 import { logger } from "firebase-functions";
-import type { CompanyDoc } from "../../shared/src/index";
+import type { AutoApplyStatus, CompanyDoc } from "../../shared/src/index";
 import { backfillFeeds, followCompany, MAX_AI_PER_RUN, pollDueFeeds, unfollowCompany, type RunCtx } from "./feeds";
 import { sendEmails, sendTestAlert } from "./notify";
+import { answerQuestions, nextJobs, reportResult, type FormQuestion } from "./autoapply";
 import { checkUnsubscribeToken, defaultFilters, userLoader } from "./users";
 
 initializeApp();
@@ -139,6 +140,33 @@ export const testAlert = onCall({ region: REGION, timeoutSeconds: 60 }, async (r
   } catch (e) {
     throw new HttpsError("failed-precondition", (e as Error).message);
   }
+});
+
+/** Auto-apply (called by the Chrome extension, signed in as the user). */
+export const autoApplyNext = onCall({ region: REGION, timeoutSeconds: 120, memory: "1GiB" }, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  return nextJobs(req.auth.uid);
+});
+
+export const autoApplyAnswer = onCall({ region: REGION, timeoutSeconds: 120 }, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  const { jobId, questions } = (req.data ?? {}) as { jobId?: string; questions?: FormQuestion[] };
+  if (typeof jobId !== "string" || !Array.isArray(questions)) throw new HttpsError("invalid-argument", "jobId and questions are required.");
+  const clean = questions.slice(0, 25).map((q) => ({
+    label: String(q?.label ?? "").slice(0, 500),
+    kind: String(q?.kind ?? "text").slice(0, 20),
+    options: Array.isArray(q?.options) ? q.options.slice(0, 40).map((o) => String(o).slice(0, 200)) : [],
+    required: !!q?.required,
+  }));
+  return { answers: await answerQuestions(req.auth.uid, jobId, clean) };
+});
+
+export const autoApplyReport = onCall({ region: REGION }, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  const { jobId, status, reason, aiAnswers } = (req.data ?? {}) as { jobId?: string; status?: string; reason?: string; aiAnswers?: Record<string, string> };
+  if (typeof jobId !== "string" || !["applied", "needs_you", "failed", "skipped"].includes(String(status))) throw new HttpsError("invalid-argument", "Bad report.");
+  await reportResult(req.auth.uid, jobId, status as AutoApplyStatus, String(reason ?? ""), aiAnswers && typeof aiAnswers === "object" ? aiAnswers : {});
+  return { ok: true };
 });
 
 /** One-click unsubscribe (GET from the email link, POST from mail apps' List-Unsubscribe button). */

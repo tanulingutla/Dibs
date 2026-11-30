@@ -82,6 +82,16 @@ export function Privacy() {
         , including the Limited Use requirements.
       </p>
 
+      <h2>Auto-apply (optional, off by default)</h2>
+      <p>
+        If you turn on auto-apply, you also store answers for application forms (such as phone, links, location, work authorization and, only
+        if you choose to, voluntary self-identification answers). These are kept in a private part of your account. When a new job matches,
+        the Chrome extension submits the employer's application form from your browser, which sends your name, email, those answers, a
+        resume built from your Experience and AI-written answers based only on your Experience to that employer's hiring system (Greenhouse,
+        Lever or Ashby). Their handling of it is governed by the employer's privacy policy. We keep a log of each attempt, including any
+        AI-written answers, so you can see exactly what was sent. Turning auto-apply off stops it immediately.
+      </p>
+
       <h2>Emails we send</h2>
       <p>
         Job alerts go only to your account's email address, after you confirm it, and are delivered through our email provider (Resend). We also send account emails (address confirmation and password reset) through Firebase Authentication. Every alert has a
@@ -116,7 +126,7 @@ export function Terms() {
       <h2>The service</h2>
       <p>
         {APP_NAME} is free and provided as-is. It started as a hackathon project and may change or stop. It reads public job boards and
-        companies' careers pages, links you to the official application pages, and never applies on your behalf.
+        companies' careers pages and links you to the official application pages. It applies on your behalf only if you turn on auto-apply.
       </p>
 
       <h2>Your account</h2>
@@ -126,6 +136,15 @@ export function Terms() {
       <p>
         You own what you enter. You're responsible for making sure your resume and applications are accurate. {APP_NAME} flags claims it
         can't trace to your Experience, but you should review everything before you send it.
+      </p>
+
+      <h2>Auto-apply</h2>
+      <p>
+        Auto-apply is optional and off until you turn it on and confirm you authorize it. When on, {APP_NAME} submits applications in your name
+        to jobs that match your profile, up to your daily limit, using your saved answers, your Experience and AI-written answers based only on
+        them. You're responsible for the applications sent, so keep your answers and Experience accurate. {APP_NAME} never solves or bypasses
+        CAPTCHAs and stops instead of guessing when it can't answer a question truthfully. Some employers don't allow automated applications;
+        you can turn auto-apply off at any time.
       </p>
 
       <h2>Job postings and AI</h2>

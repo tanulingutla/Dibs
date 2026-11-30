@@ -134,7 +134,7 @@ h1, h2, h3 { margin: 0; line-height: 1.25; }
 .toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .toggle__track { width: 36px; height: 20px; border-radius: 999px; background: var(--border); position: relative; transition: background 0.15s; }
 .toggle__thumb { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); transition: transform 0.15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
-.toggle input:checked + .toggle__track { background: var(--ok); }
+.toggle input:checked + .toggle__track { background: var(--accent); }
 .toggle input:checked + .toggle__track .toggle__thumb { transform: translateX(16px); }
 .toggle input:focus-visible + .toggle__track { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 .toggle__label { font-weight: 550; }

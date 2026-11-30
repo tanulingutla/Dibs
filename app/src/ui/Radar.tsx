@@ -312,7 +312,7 @@ function FitSummary({ fit, open, onToggle }: { fit: QuickFit; open: boolean; onT
             <p className="small">
               <span className="muted">Required: </span>
               {fit.required.map((s) => (
-                <span key={s} className={`chip ${fit.covered.includes(s) ? "chip--ok" : fit.related.some((r) => r.skill === s) ? "chip--warn" : "chip--bad"}`}>{s}</span>
+                <SkillChip key={s} skill={s} fit={fit} missingClass="chip--bad" />
               ))}
             </p>
           )}
@@ -320,20 +320,17 @@ function FitSummary({ fit, open, onToggle }: { fit: QuickFit; open: boolean; onT
             <p className="small">
               <span className="muted">Nice to have: </span>
               {fit.preferred.map((s) => (
-                <span key={s} className={`chip ${fit.covered.includes(s) ? "chip--ok" : fit.related.some((r) => r.skill === s) ? "chip--warn" : "chip--quiet"}`}>{s}</span>
+                <SkillChip key={s} skill={s} fit={fit} missingClass="chip--quiet" />
               ))}
             </p>
           )}
-          {fit.strengths.length > 0 && (
-            <p className="small"><span className="muted">Strong areas: </span>{fit.strengths.map((s) => `${s.skill}${s.proof.length ? ` (${s.proof.join(", ")})` : ""}`).join("; ")}</p>
+          {(fit.required.length > 0 || fit.preferred.length > 0) && (
+            <p className="small muted skill-legend">
+              <span className="chip chip--ok">you have it</span> <span className="chip chip--warn">close</span> <span className="chip chip--bad">missing</span>
+            </p>
           )}
-          {fit.related.length > 0 && (
-            <p className="small"><span className="muted">Close: </span>{fit.related.map((r) => `${r.skill} (you know ${r.via})`).join("; ")}</p>
-          )}
-          {fit.missing.length > 0 && <p className="small"><span className="muted">Lacking: </span>{fit.missing.join(", ")}</p>}
-          {fit.unproven.length > 0 && <p className="small"><span className="muted">Needs proof in your Experience: </span>{fit.unproven.join(", ")}</p>}
-          {fit.topRecords.length > 0 && <p className="small"><span className="muted">Put on your resume: </span>{fit.topRecords.map((r) => r.title).join(", ")}</p>}
-          <p className="small muted">Read by {fit.analysis.source === "ai" ? "AI (Gemini) on the server" : "rules"} from the posting.</p>
+          {fit.topRecords.length > 0 && <p className="small"><span className="muted">Best to show: </span>{fit.topRecords.map((r) => r.title).join(", ")}</p>}
+          {fit.unproven.length > 0 && <p className="small"><span className="muted">Add proof to Experience for: </span>{fit.unproven.join(", ")}</p>}
         </div>
       )}
     </div>
@@ -702,4 +699,14 @@ function MatchingLine({ filters }: { filters: RadarFilters }) {
       </button>
     </p>
   );
+}
+
+/** A posting's skill, colored by whether your Experience shows it; hover explains "close". */
+function SkillChip({ skill, fit, missingClass }: { skill: string; fit: { covered: string[]; related: { skill: string; via: string }[]; strengths: { skill: string; proof: string[] }[] }; missingClass: string }) {
+  const rel = fit.related.find((x) => x.skill === skill);
+  const proof = fit.strengths.find((x) => x.skill === skill)?.proof ?? [];
+  const has = fit.covered.includes(skill);
+  const cls = has ? "chip--ok" : rel ? "chip--warn" : missingClass;
+  const title = has ? (proof.length ? `Shown in: ${proof.join(", ")}` : "In your Experience") : rel ? `You know ${rel.via}` : "Not in your Experience";
+  return <span className={`chip ${cls}`} title={title}>{skill}</span>;
 }

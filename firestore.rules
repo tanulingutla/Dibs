@@ -75,7 +75,33 @@ service cloud.firestore {
         && (!('dateOfBirth' in d) || (d.dateOfBirth is string && d.dateOfBirth.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
         && (!('termsAcceptedAt' in d) || d.termsAcceptedAt is number)
         && (!('privacyAcceptedAt' in d) || d.privacyAcceptedAt is number)
-        && (!('policyVersion' in d) || str(d.policyVersion, 20));
+        && (!('policyVersion' in d) || str(d.policyVersion, 20))
+        && (!('autoApply' in d) || validAutoApply(d.autoApply));
+    }
+
+    // Auto-apply switch. It can only be on with the consent timestamp set.
+    function validAutoApply(a) {
+      return a is map
+        && a.keys().hasOnly(['enabled', 'dailyCap', 'minFit', 'enabledAt', 'consentAt'])
+        && a.enabled is bool
+        && a.dailyCap is int && a.dailyCap >= 1 && a.dailyCap <= 30
+        && a.minFit in [0, 30, 50, 70]
+        && nullableNum(a.enabledAt) && nullableNum(a.consentAt)
+        && (!a.enabled || (a.consentAt is number && a.enabledAt is number));
+    }
+
+    // Answers used to fill application forms (saved once by the user).
+    function validApplyAnswers(d) {
+      return d.keys().hasOnly(['phone', 'linkedin', 'github', 'website', 'city', 'state', 'country', 'authorizedToWork',
+                               'willingToRelocate', 'salaryExpectation', 'earliestStart', 'howDidYouHear', 'pronouns',
+                               'currentCompany', 'school', 'eeo', 'updatedAt'])
+        && str(d.phone, 40) && str(d.linkedin, 300) && str(d.github, 300) && str(d.website, 300)
+        && str(d.city, 100) && str(d.state, 100) && str(d.country, 100)
+        && d.authorizedToWork is bool && d.willingToRelocate is bool
+        && str(d.salaryExpectation, 100) && str(d.earliestStart, 100) && str(d.howDidYouHear, 100)
+        && str(d.pronouns, 40) && str(d.currentCompany, 200) && str(d.school, 200)
+        && d.eeo is map && d.eeo.keys().hasOnly(['gender', 'raceEthnicity', 'hispanicLatino', 'veteran', 'disability'])
+        && d.updatedAt is number;
     }
 
     // What the user is looking for: drives radar filters and job-fit in alert emails.
@@ -125,9 +151,16 @@ service cloud.firestore {
       // "embeddings": Vault vectors written by the server. Owner can read/delete (and list, for "delete my data").
       match /private/{docId} {
         allow read, delete: if isOwner(uid);
-        allow create, update: if isOwner(uid) && docId == 'gmail'
-          && request.resource.data.keys().hasOnly(['processedIds', 'lastSyncAt'])
-          && request.resource.data.processedIds is list && request.resource.data.processedIds.size() <= 2000;
+        allow create, update: if isOwner(uid) && (
+          (docId == 'gmail'
+            && request.resource.data.keys().hasOnly(['processedIds', 'lastSyncAt'])
+            && request.resource.data.processedIds is list && request.resource.data.processedIds.size() <= 2000)
+          || (docId == 'applyAnswers' && validApplyAnswers(request.resource.data)));
+      }
+
+      // What auto-apply did for each job. Written only by Cloud Functions.
+      match /autoApply/{jobId} {
+        allow read, delete: if isOwner(uid);
       }
 
       match /applications/{appId} {
