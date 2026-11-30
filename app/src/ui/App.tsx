@@ -57,7 +57,9 @@ function SignIn() {
         <Logo size={28} />
         <span>{APP_NAME}</span>
       </div>
-      <h1>Hear about new roles at the companies you want, minutes after they're posted.</h1>
+      <h1>
+        Hear about new roles at the companies you want, <mark className="hl">minutes after they're posted.</mark>
+      </h1>
       <p className="signin__pitch">
         Each alert links to the official application and says which of your projects to put on your resume and which skills the role
         asks for that you don't have yet.

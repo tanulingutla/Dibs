@@ -165,10 +165,10 @@ export function buildNewJobsEmail(
       <tr><td style="padding:14px 0;border-bottom:1px solid #eee">
         <div style="font-size:16px;font-weight:600;color:#1c1c1a">${esc(job.title)}</div>
         <div style="color:#555;margin:2px 0 6px">${esc(job.company)}${job.location ? ` · ${esc(job.location)}` : ""}</div>
-        <div style="color:#d9622b;font-weight:600;font-size:13px;margin-bottom:10px">${esc(describeAge(job, now))}</div>
+        <div style="color:#4b7a0c;font-weight:600;font-size:13px;margin-bottom:10px">${esc(describeAge(job, now))}</div>
         ${fitHtml(fits[id])}
-        <a href="${esc(job.applyUrl)}" style="background:#d9622b;color:#fff;text-decoration:none;padding:8px 14px;border-radius:6px;font-weight:600;display:inline-block">Apply on official site</a>
-        <a href="${esc(deepLink(id))}" style="color:#d9622b;margin-left:12px;font-weight:600">Tailor resume in Earlybird</a>
+        <a href="${esc(job.applyUrl)}" style="background:#a6e22e;color:#0f1406;text-decoration:none;padding:8px 14px;border-radius:5px;font-weight:600;display:inline-block">Apply on official site</a>
+        <a href="${esc(deepLink(id))}" style="color:#4b7a0c;margin-left:12px;font-weight:600">Tailor resume in Earlybird</a>
       </td></tr>`,
     )
     .join("");
@@ -181,7 +181,7 @@ export function buildNewJobsEmail(
     <tr><td style="color:#888;font-size:12px;padding-top:14px">Apply links go to the company's own careers site / applicant tracking system only.
     <a href="${esc(base)}/?tab=profile" style="color:#888">Change what you're alerted about</a>${
       opts.unsubscribeUrl ? ` · <a href="${esc(opts.unsubscribeUrl)}" style="color:#888">Unsubscribe</a>` : ""
-    }.</td></tr>${opts.more ? `<tr><td style="padding-top:8px"><a href="${esc(base)}/?tab=radar" style="color:#d9622b;font-weight:600">${opts.more} more matching jobs on your radar</a></td></tr>` : ""}
+    }.</td></tr>${opts.more ? `<tr><td style="padding-top:8px"><a href="${esc(base)}/?tab=radar" style="color:#4b7a0c;font-weight:600">${opts.more} more matching jobs on your radar</a></td></tr>` : ""}
   </table></body></html>`;
 
   return { to, message: { subject, text, html } };

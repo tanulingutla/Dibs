@@ -31,7 +31,8 @@ function icon(size) {
         if (inWing) mark++;
       }
       const n = S * S, a = disc / n, w = mark / n;
-      const r = Math.round(0xd9 * (1 - w) + 255 * w), g = Math.round(0x62 * (1 - w) + 255 * w), b = Math.round(0x2b * (1 - w) + 255 * w);
+      // Lime disc (#a6e22e) with a near-black mark (#0f1406), matching the app logo.
+      const r = Math.round(0xa6 * (1 - w) + 0x0f * w), g = Math.round(0xe2 * (1 - w) + 0x14 * w), b = Math.round(0x2e * (1 - w) + 0x06 * w);
       row.push(r, g, b, Math.round(a * 255));
     }
     rows.push(Buffer.from(row));
