@@ -1,6 +1,7 @@
 import {
   getAI,
   getGenerativeModel,
+  AgentPlatformBackend,
   GoogleAIBackend,
   InferenceMode,
   type AI,
@@ -68,7 +69,10 @@ export class OnDeviceUnavailableError extends Error {
 let aiInstance: AI | undefined;
 export function ai(): AI {
   // Limited-use App Check tokens enable replay protection for AI Logic requests.
-  aiInstance ??= getAI(getFirebase().app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true });
+  // Provider is set in Remote Config: "agent_platform" (Vertex AI, billed to the Blaze account) or
+  // "google" (Gemini Developer API). Switching needs no app update.
+  const backend = rcString("ai_backend") === "google" ? new GoogleAIBackend() : new AgentPlatformBackend(rcString("ai_location") || "global");
+  aiInstance ??= getAI(getFirebase().app, { backend, useLimitedUseAppCheckTokens: true });
   return aiInstance;
 }
 

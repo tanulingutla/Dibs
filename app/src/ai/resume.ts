@@ -11,6 +11,7 @@ import {
   type RecordScore,
   type VaultRecord,
   deslop,
+  parseResumeText,
 } from "@earlybird/shared";
 import { rcPrompt } from "../firebase/remoteConfig";
 import { runAI, type AiMeta, type JsonSchema } from "./hybrid";
@@ -360,7 +361,24 @@ export interface ImportedRecord {
   dropped: number;
 }
 
-export async function importFromResumeText(text: string, isGrounded: (line: string, src: string) => boolean) {
+/**
+ * Split resume text into Experience entries. Uses AI when available; if it isn't (offline, quota,
+ * billing), reads the text with rules instead (word for word), so importing never just fails.
+ */
+export async function importFromResumeText(
+  text: string,
+  isGrounded: (line: string, src: string) => boolean,
+): Promise<{ records: ImportedRecord[]; meta: AiMeta | null; aiError?: string }> {
+  try {
+    return await importWithAI(text, isGrounded);
+  } catch (e) {
+    const records = parseResumeText(text).map((r) => ({ ...r, dropped: 0 }));
+    if (!records.length) throw e;
+    return { records, meta: null, aiError: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+async function importWithAI(text: string, isGrounded: (line: string, src: string) => boolean) {
   const res = await runAI<{ records: Omit<ImportedRecord, "dropped">[] }>({
     task: "import_resume",
     tier: "quality",

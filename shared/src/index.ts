@@ -12,3 +12,4 @@ export * from "./posting";
 export * from "./style";
 export * from "./feedstate";
 export * from "./autoresume";
+export * from "./resumeparse";

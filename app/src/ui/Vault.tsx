@@ -316,7 +316,7 @@ export function ImportCard({ onDone }: { onDone: () => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [result, setResult] = useState<{ records: (ImportedRecord & { keep: boolean })[]; meta: AiMeta } | null>(null);
+  const [result, setResult] = useState<{ records: (ImportedRecord & { keep: boolean })[]; meta: AiMeta | null; aiError?: string } | null>(null);
 
   const [fileName, setFileName] = useState("");
 
@@ -363,7 +363,13 @@ export function ImportCard({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <Card title="Import from your resume" aside={result && <AiBadge meta={result.meta} />}>
+    <Card
+      title="Import from your resume"
+      aside={result && (result.meta ? <AiBadge meta={result.meta} /> : <span className="chip chip--quiet">Read without AI</span>)}
+    >
+      {result && !result.meta && (
+        <p className="small muted">AI wasn't available, so your resume was read by its headings and bullet points, word for word. Check the entries below.</p>
+      )}
       {!result ? (
         <>
           <p className="muted small">

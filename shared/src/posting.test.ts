@@ -305,3 +305,51 @@ describe("automatic resume for a role (word for word from Experience)", () => {
     expect(autoResumeText(r)).toContain("Orders API");
   });
 });
+
+import { parseResumeText } from "./resumeparse";
+
+describe("reading a resume without AI", () => {
+  const text = `Sam Lee
+sam@example.com | (555) 010-0000 | github.com/samlee
+
+EXPERIENCE
+Software Engineer Intern, Acme Corp        Jun 2025 – Aug 2025
+Remote
+• Built a Python service that reconciles billing records
+• Moved nightly reports to PostgreSQL views
+
+Teaching Assistant | State University | Jan 2024 - Dec 2024
+- Graded weekly labs for 120 students
+
+PROJECTS
+Orders API
+• Designed REST endpoints in Java with Spring
+• Published order events to Kafka
+
+EDUCATION
+B.S. Computer Science, State University    Expected May 2026
+
+SKILLS
+Python, Java, SQL`;
+  const recs = parseResumeText(text);
+
+  it("splits sections and entries", () => {
+    expect(recs.map((r) => [r.kind, r.title])).toEqual([
+      ["experience", "Software Engineer Intern"],
+      ["experience", "Teaching Assistant"],
+      ["project", "Orders API"],
+      ["education", "B.S. Computer Science"],
+    ]);
+  });
+  it("reads orgs and dates", () => {
+    expect(recs[0]).toMatchObject({ org: "Acme Corp", start: "2025-06", end: "2025-08" });
+    expect(recs[1]).toMatchObject({ org: "State University", start: "2024-01", end: "2024-12" });
+    expect(recs[3]).toMatchObject({ org: "State University", end: "2026-05" });
+  });
+  it("copies lines word for word and only names skills the entry mentions", () => {
+    expect(recs[0].responsibilities).toEqual(["Built a Python service that reconciles billing records", "Moved nightly reports to PostgreSQL views"]);
+    expect(recs[0].stack.map((s) => s.toLowerCase())).toEqual(expect.arrayContaining(["python", "postgresql"]));
+    expect(recs[2].stack.map((s) => s.toLowerCase())).toEqual(expect.arrayContaining(["java", "kafka"]));
+    expect(recs[1].stack).toEqual([]);
+  });
+});

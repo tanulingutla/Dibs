@@ -11,6 +11,9 @@ export type FunctionResponsePart = object;
 type Resp = { text: () => string; inferenceSource: string; functionCalls: () => FunctionCall[] | undefined };
 
 export class GoogleAIBackend {}
+export class AgentPlatformBackend {
+  constructor(_l?: string) {}
+}
 export const InferenceMode = { PREFER_ON_DEVICE: "prefer_on_device", ONLY_ON_DEVICE: "only_on_device", ONLY_IN_CLOUD: "only_in_cloud", PREFER_IN_CLOUD: "prefer_in_cloud" };
 export const ThinkingLevel = { MINIMAL: "MINIMAL", LOW: "LOW", MEDIUM: "MEDIUM", HIGH: "HIGH" };
 const passthrough = (o: object = {}) => o;

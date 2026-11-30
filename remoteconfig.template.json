@@ -41,6 +41,20 @@
       },
       "description": "Default radar location filter for new users (comma separated)",
       "valueType": "STRING"
+    },
+    "ai_backend": {
+      "defaultValue": {
+        "value": "agent_platform"
+      },
+      "description": "AI provider for app calls: agent_platform (Vertex AI, billed to the Blaze account) or google (Gemini Developer API)",
+      "valueType": "STRING"
+    },
+    "ai_location": {
+      "defaultValue": {
+        "value": "global"
+      },
+      "description": "Vertex AI location for app calls",
+      "valueType": "STRING"
     }
   }
 }

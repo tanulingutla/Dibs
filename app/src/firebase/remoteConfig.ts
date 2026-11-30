@@ -13,6 +13,9 @@ export const RC_DEFAULTS = {
   cloud_model_quality: "gemini-4-hydrogen",
   // Function calling runs in the cloud only (Gemini Nano does not support tools).
   chat_model: "gemini-4-hydrogen",
+  // AI provider for app calls: "agent_platform" (Vertex AI, postpaid on Blaze) or "google" (Gemini Developer API).
+  ai_backend: "agent_platform",
+  ai_location: "global",
   // JSON map of prompt templates; keys are AI task names. Empty values fall back to code defaults.
   prompts: "{}",
   // Default radar filters for new users (comma separated).
