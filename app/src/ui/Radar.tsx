@@ -98,7 +98,7 @@ export function Radar() {
       <div className="radar-layout">
       <div className="radar-main">
       <Card
-        title="Job radar"
+        title="Matching jobs"
         aside={
           companies.items.length > 0 && (
             <button className="btn btn--sm" onClick={() => runCheck(false)} disabled={checking || !settings}>
@@ -107,10 +107,11 @@ export function Radar() {
           )
         }
       >
+        {settings && <MatchingLine filters={settings.filters} />}
         <p className="muted small">
           {companies.items.length
-            ? `Watching ${companies.items.length} compan${companies.items.length === 1 ? "y" : "ies"} via their official job feeds. The server checks every 2 minutes and emails you new matches.${lastPolled ? ` Last check ${formatAgo(lastPolled, Date.now()).replace("posted ", "")}.` : ""}`
-            : "Add the companies you want to work at. Earlybird watches their official job feeds and alerts you within minutes of a new posting."}
+            ? `Checked every 2 minutes.${lastPolled ? ` Last check ${formatAgo(lastPolled, Date.now()).replace("posted ", "")}.` : ""}`
+            : "Add the companies you want to work at (right). Their new roles that match your profile appear here."}
         </p>
         {checkResults && <CheckSummary results={checkResults} onClose={() => setCheckResults(null)} />}
         {error ? <ErrorNote error={error} /> : null}
@@ -134,7 +135,7 @@ export function Radar() {
         <Empty title={view === "new" ? "No new postings yet" : "No open roles match your filters"}>
           {view === "new"
             ? "Postings that appear after you added a company show up here (and in your inbox). Switch to “All open matches” to see current roles."
-            : "Try widening your title or location filters below."}
+            : "Try adding roles or widening locations in your Profile."}
         </Empty>
       ) : (
         <ul className="job-list">
@@ -145,17 +146,8 @@ export function Radar() {
       )}
       </div>
 
-      <aside className="radar-side" aria-label="Companies and filters">
+      <aside className="radar-side" aria-label="Companies you follow">
         <Companies companies={companies.items} loading={companies.loading} filters={settings?.filters ?? null} />
-        {settings && (
-          <Filters
-            settings={settings}
-            onSaved={(s) => {
-              setSettings(s);
-              runCheckWith(s.filters);
-            }}
-          />
-        )}
       </aside>
       </div>
     </FitContext.Provider>
@@ -535,7 +527,7 @@ function Companies({ companies, loading, filters }: { companies: Company[]; load
               className="input textarea textarea--sm"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder={"Stripe\nFigma\nhttps://jobs.lever.co/palantir\nhttps://careers.example.com"}
+              placeholder={"One per line: a company name, or a link to its careers page"}
             />
           </label>
           <div className="row">
@@ -689,81 +681,19 @@ function CompanyRow({ c, filters, feed }: { c: Company; filters: RadarFilters | 
 
 // ---------------- filters ----------------
 
-function Filters({ settings, onSaved }: { settings: RadarSettings; onSaved: (s: RadarSettings) => void }) {
-  const [open, setOpen] = useState(false);
-  const [titles, setTitles] = useState(settings.filters.titleKeywords.join(", "));
-  const [exclude, setExclude] = useState(settings.filters.excludeKeywords.join(", "));
-  const [locations, setLocations] = useState(settings.filters.locations.join(", "));
-  const [notify, setNotify] = useState(settings.notify);
-  const [email, setEmail] = useState(settings.notifyEmail);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
 
-  async function save() {
-    setBusy(true);
-    setError(null);
-    try {
-      const s: RadarSettings = {
-        filters: { titleKeywords: parseList(titles), excludeKeywords: parseList(exclude), locations: parseList(locations) },
-        notify,
-        notifyEmail: email.trim(),
-      };
-      await saveRadarSettings(s);
-      onSaved(s);
-      setOpen(false);
-    } catch (e) {
-      setError(e);
-    } finally {
-      setBusy(false);
-    }
-  }
 
-  const summary = [
-    settings.filters.titleKeywords.length ? `titles: ${settings.filters.titleKeywords.join(", ")}` : "any title",
-    settings.filters.excludeKeywords.length ? `excluding ${settings.filters.excludeKeywords.join(", ")}` : "",
-    settings.filters.locations.length ? `in ${settings.filters.locations.join(", ")}` : "anywhere",
-    settings.notify ? `email alerts to ${settings.notifyEmail}` : "email alerts off",
-  ].filter(Boolean);
-
+/** One line saying what the list is filtered by, with a link to where that's edited. */
+function MatchingLine({ filters }: { filters: RadarFilters }) {
+  const { go } = useNav();
+  const roles = filters.titleKeywords.length ? filters.titleKeywords.join(", ") : "any title";
+  const where = filters.locations.length ? filters.locations.join(", ") : "anywhere";
   return (
-    <Card
-      title="Filters & alerts"
-      aside={
-        <button className="btn btn--ghost btn--sm" onClick={() => setOpen(!open)} aria-expanded={open}>
-          {open ? "Close" : "Edit"}
-        </button>
-      }
-    >
-      {!open ? (
-        <p className="small muted">{summary.join(" · ")}</p>
-      ) : (
-        <div className="form">
-          <div className="form__grid">
-            <label className="field">
-              <span>Title contains any of</span>
-              <input className="input" value={titles} onChange={(e) => setTitles(e.target.value)} placeholder="engineer, developer, sre" />
-            </label>
-            <label className="field">
-              <span>Exclude titles with</span>
-              <input className="input" value={exclude} onChange={(e) => setExclude(e.target.value)} placeholder="senior, staff, manager" />
-            </label>
-            <label className="field">
-              <span>Locations (any of)</span>
-              <input className="input" value={locations} onChange={(e) => setLocations(e.target.value)} placeholder="remote, new york, sf" />
-            </label>
-            <div className="field">
-              <span>Alert email</span>
-              <span className="small">{email || "your sign-in email"}</span>
-            </div>
-          </div>
-          <Toggle checked={notify} onChange={setNotify} label="Email me new matches" />
-          {error ? <ErrorNote error={error} /> : null}
-          <button className="btn btn--primary btn--sm" onClick={save} disabled={busy}>
-            {busy && <Spinner label="Saving" />}
-            Save filters
-          </button>
-        </div>
-      )}
-    </Card>
+    <p className="small matching-line">
+      <span className="muted">Matching</span> {roles} <span className="muted">·</span> {where}{" "}
+      <button className="link-btn" onClick={() => go("profile")}>
+        Edit in Profile
+      </button>
+    </p>
   );
 }

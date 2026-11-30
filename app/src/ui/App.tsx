@@ -1,6 +1,6 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { APP_NAME, IS_EXTENSION, env, missingConfig } from "../config";
-import { signIn, signOut, watchUser, type User } from "../firebase/auth";
+import { refreshUser, resendVerification, signOut, watchUser, type User } from "../firebase/auth";
 import { initRemoteConfig } from "../firebase/remoteConfig";
 import { usePrivateMode } from "../ai/privacy";
 import { useApplications } from "../data/applications";
@@ -13,6 +13,7 @@ import { NavContext, TABS, navFromUrl, type Nav, type NavState, type Tab } from 
 import { Profile } from "./Profile";
 import { Radar } from "./Radar";
 import { Logo } from "./Logo";
+import { AuthScreen } from "./AuthScreen";
 import { Privacy, Terms } from "./Legal";
 import { Resume } from "./Resume";
 import { Settings } from "./Settings";
@@ -43,70 +44,8 @@ function AuthGate() {
         <Spinner label="Starting" />
       </div>
     );
-  if (!user) return <SignIn />;
+  if (!user) return <AuthScreen />;
   return <Shell user={user} />;
-}
-
-function SignIn() {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  return (
-    <main className="signin">
-      <div className="signin__text">
-      <div className="signin__brand">
-        <Logo size={28} />
-        <span>{APP_NAME}</span>
-      </div>
-      <h1>
-        Hear about new roles at the companies you want, <mark className="hl">minutes after they're posted.</mark>
-      </h1>
-      <p className="signin__pitch">
-        Each alert links to the official application and says which of your projects to put on your resume and which skills the role
-        asks for that you don't have yet.
-      </p>
-      <ul className="signin__points">
-        <li>Reads companies' own job boards (Greenhouse, Lever, Ashby, Workday and others) every 2 minutes.</li>
-        <li>Writes resume bullets only from the projects and jobs you enter, and flags any claim it can't trace.</li>
-        <li>Tracks every application. In the Chrome extension, status updates come from your inbox, read on your device.</li>
-      </ul>
-      <button
-        className="btn btn--primary btn--lg"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          setError(null);
-          try {
-            await signIn();
-          } catch (e) {
-            setError(e);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        {busy ? <Spinner label="Signing in" /> : null}
-        Sign in with Google
-      </button>
-      {error ? <ErrorNote error={error} /> : null}
-      <p className="signin__legal small muted">
-        Free. By signing in you agree to the <a href="/terms">Terms of Use</a>. See how your data is handled in the{" "}
-        <a href="/privacy">Privacy Policy</a>.
-      </p>
-      </div>
-      <figure className="signin__shot">
-        <picture>
-          <source srcSet="/product/radar-dark.png" media="(prefers-color-scheme: dark)" />
-          <img
-            src="/product/radar-light.png"
-            width={1180}
-            height={760}
-            alt="The Radar: a new Software Engineer role at Waymo with an 88% fit, the skills it requires and which ones the candidate's projects show, next to the list of followed companies."
-          />
-        </picture>
-        <figcaption className="small muted">The Radar, with sample data.</figcaption>
-      </figure>
-    </main>
-  );
 }
 
 function Shell({ user }: { user: User }) {
@@ -163,7 +102,10 @@ function Shell({ user }: { user: User }) {
               Dashboard ↗
             </a>
           )}
-          <button className="btn btn--ghost btn--sm" onClick={signOut} title={user.email ?? ""}>
+          <span className="topbar__user small muted" title={user.email ?? ""}>
+            {user.displayName || user.email}
+          </span>
+          <button className="btn btn--ghost btn--sm" onClick={signOut}>
             Sign out
           </button>
         </header>
@@ -182,7 +124,9 @@ function Shell({ user }: { user: User }) {
         </nav>
         <main className={`content content--${WIDE_TABS.has(nav.tab) ? "wide" : "narrow"}`} role="tabpanel">
           <TabBoundary key={nav.tab}>
+          {!user.emailVerified && <VerifyEmail email={user.email ?? ""} />}
           {!IS_EXTENSION && <OpenInExtension />}
+          <PageHead tab={nav.tab} />
           {nav.tab === "profile" && <Profile />}
           {nav.tab === "radar" && <Radar />}
           {nav.tab === "tracker" && <TrackerTab />}
@@ -195,6 +139,48 @@ function Shell({ user }: { user: User }) {
         </main>
       </div>
     </NavContext.Provider>
+  );
+}
+
+/** Each page opens with its name and one line on what it's for, so features are easy to tell apart. */
+function PageHead({ tab }: { tab: Tab }) {
+  const t = TABS.find((x) => x.id === tab)!;
+  return (
+    <header className="page-head">
+      <h1>{t.title}</h1>
+      <p>{t.blurb}</p>
+    </header>
+  );
+}
+
+/** Alerts only go to verified addresses, so new accounts confirm their email first. */
+function VerifyEmail({ email }: { email: string }) {
+  const [state, setState] = useState<"idle" | "sent" | "checking" | "notyet">("idle");
+  return (
+    <div className="note note--info verify" role="status">
+      <span>
+        Confirm your email to get job alerts. We sent a link to <strong>{email}</strong>.
+        {state === "sent" && " Sent again."}
+        {state === "notyet" && " Not confirmed yet. Open the link in the email, then try again."}
+      </span>
+      <span className="row row--tight">
+        <button
+          className="btn btn--sm"
+          disabled={state === "checking"}
+          onClick={async () => {
+            setState("checking");
+            const u = await refreshUser().catch(() => null);
+            if (u?.emailVerified) location.reload();
+            else setState("notyet");
+          }}
+        >
+          I've confirmed
+        </button>
+        <button className="btn btn--ghost btn--sm" onClick={() => resendVerification().then(() => setState("sent")).catch(() => setState("idle"))}>
+          Resend link
+        </button>
+      </span>
+    </div>
   );
 }
 
@@ -224,7 +210,7 @@ function TrackerTab() {
   const { items } = useApplications();
   return (
     <>
-      <GmailSync apps={items} />
+      {IS_EXTENSION && <GmailSync apps={items} />}
       <Tracker />
     </>
   );

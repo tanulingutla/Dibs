@@ -3,16 +3,14 @@ import { expandRoles, parseList, roleFamiliesFor, SENIORITY_EXCLUDES, type UserP
 import { loadProfile, saveProfile } from "../data/profile";
 import { useVault } from "../data/vault";
 import { useCompanies } from "../data/radar";
-import { Card, ErrorNote, Spinner, Toggle } from "./common";
-import { ImportCard } from "./Vault";
-import { GitHubImport } from "./GitHubImport";
-import { useNav } from "./nav";
-import { auth } from "../firebase/auth";
 import { sendTestAlert } from "../data/alerts";
+import { auth } from "../firebase/auth";
+import { Card, ErrorNote, SkeletonList, Spinner, Toggle } from "./common";
+import { useNav, type Tab } from "./nav";
 
 type FullProfile = UserProfile & { notify: boolean; notifyEmail: string };
 
-const SENIORITY: { id: UserProfile["seniority"]; label: string }[] = [
+const LEVELS: { id: UserProfile["seniority"]; label: string }[] = [
   { id: "intern", label: "Internship" },
   { id: "entry", label: "New grad / entry" },
   { id: "mid", label: "Mid-level" },
@@ -20,11 +18,8 @@ const SENIORITY: { id: UserProfile["seniority"]; label: string }[] = [
   { id: "", label: "Any" },
 ];
 
-/** Onboarding + profile: what you're looking for, your experience, your companies, and alerts. */
+/** What the user is looking for, and how they want to be alerted. Experience and companies live in their own tabs. */
 export function Profile() {
-  const { go } = useNav();
-  const vault = useVault();
-  const companies = useCompanies();
   const [p, setP] = useState<FullProfile | null>(null);
   const [roles, setRoles] = useState("");
   const [locations, setLocations] = useState("");
@@ -33,7 +28,6 @@ export function Profile() {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [importing, setImporting] = useState<"resume" | "github" | null>(null);
 
   useEffect(() => {
     loadProfile()
@@ -47,27 +41,16 @@ export function Profile() {
       .catch(setError);
   }, []);
 
-  if (!p) return error ? <ErrorNote error={error} /> : <div className="center center--short"><Spinner label="Loading profile" /></div>;
+  if (!p) return error ? <ErrorNote error={error} /> : <SkeletonList rows={2} label="Loading profile" />;
 
   const roleList = parseList(roles);
-  const counts = {
-    experience: vault.items.filter((r) => r.kind === "experience").length,
-    project: vault.items.filter((r) => r.kind === "project").length,
-    education: vault.items.filter((r) => r.kind === "education").length,
-  };
-  const steps = [
-    { done: p.targetRoles.length > 0, label: "Tell Earlybird what you're looking for" },
-    { done: vault.items.length > 0, label: "Add your resume, projects and experience" },
-    { done: companies.items.length > 0, label: "Pick the companies to watch" },
-  ];
+  const extraRoles = expandRoles(roleList).filter((r) => !roleList.map((x) => x.toLowerCase()).includes(r.toLowerCase()));
 
-  async function save() {
-    if (!p) return;
+  async function save(next: FullProfile) {
     setBusy(true);
     setError(null);
     setSaved(false);
     try {
-      const next: FullProfile = { ...p, targetRoles: roleList, locations: parseList(locations), skills: parseList(skills), excludeTitles: parseList(excludes) };
       await saveProfile(next);
       setP(next);
       setSaved(true);
@@ -77,151 +60,147 @@ export function Profile() {
       setBusy(false);
     }
   }
+  const current = (): FullProfile => ({ ...p!, targetRoles: roleList, locations: parseList(locations), skills: parseList(skills), excludeTitles: parseList(excludes) });
 
   return (
     <>
-      <Card title="Get set up">
-        <ol className="setup-steps">
-          {steps.map((s, i) => (
-            <li key={i} className={s.done ? "is-done" : ""}>
-              <span className="setup-steps__dot" aria-hidden>
-                {s.done ? "✓" : i + 1}
-              </span>
-              {s.label}
-            </li>
-          ))}
-        </ol>
-        <p className="small muted">
-          Earlybird checks your companies' official job boards every 2 minutes and emails you each new matching role with the
-          apply link, which of your projects to use, and the skills you're missing.
-        </p>
-      </Card>
+      <GettingStarted hasRoles={p.targetRoles.length > 0} />
 
-      <Card title="1 · What you're looking for">
+      <Card title="What you're looking for">
         <div className="form">
           <label className="field">
-            <span>Roles you're aiming for (comma separated)</span>
-            <input
-              className="input"
-              value={roles}
-              onChange={(e) => setRoles(e.target.value)}
-              placeholder="software engineer, backend engineer, data scientist"
-            />
+            <span>Roles</span>
+            <input className="input" value={roles} onChange={(e) => setRoles(e.target.value)} placeholder="e.g. Software Engineer, Data Analyst" />
             <span className="small muted">
-              A job matches when its title contains any of these or a common synonym
-              {roleFamiliesFor(roleList).length > 0 && (
-                <> (also matching {expandRoles(roleList).filter((r) => !roleList.map((x) => x.toLowerCase()).includes(r.toLowerCase())).slice(0, 6).join(", ")}…)</>
-              )}
-              .
+              Separate with commas. A job matches when its title contains one of these
+              {roleFamiliesFor(roleList).length > 0 && extraRoles.length > 0 ? ` or a common synonym (${extraRoles.slice(0, 4).join(", ")}…)` : ""}.
             </span>
           </label>
+
           <div className="field">
             <span>Level</span>
-            <div className="seg" role="group" aria-label="Seniority">
-              {SENIORITY.map((s) => (
-                <button key={s.id || "any"} aria-pressed={p.seniority === s.id} onClick={() => setP({ ...p, seniority: s.id })}>
-                  {s.label}
+            <div className="seg" role="group" aria-label="Level">
+              {LEVELS.map((l) => (
+                <button key={l.id || "any"} type="button" aria-pressed={p.seniority === l.id} onClick={() => setP({ ...p, seniority: l.id })}>
+                  {l.label}
                 </button>
               ))}
             </div>
-            {SENIORITY_EXCLUDES[p.seniority].length > 0 && (
-              <span className="small muted">Skips titles with: {SENIORITY_EXCLUDES[p.seniority].join(", ")}</span>
-            )}
+            {SENIORITY_EXCLUDES[p.seniority].length > 0 && <span className="small muted">Hides titles with: {SENIORITY_EXCLUDES[p.seniority].join(", ")}</span>}
           </div>
+
           <label className="field">
-            <span>Never show titles containing (comma separated)</span>
-            <input className="input" value={excludes} onChange={(e) => setExcludes(e.target.value)} placeholder="frontend, sales, contract" />
-            <span className="small muted">"Not interested" on a job can add words here for you.</span>
+            <span>Locations</span>
+            <input className="input" value={locations} onChange={(e) => setLocations(e.target.value)} placeholder="e.g. Remote, New York" />
+            <span className="small muted">Leave empty for anywhere.</span>
           </label>
+
           <label className="field">
-            <span>Locations (comma separated; leave empty for anywhere)</span>
-            <input className="input" value={locations} onChange={(e) => setLocations(e.target.value)} placeholder="Remote, New York, San Francisco" />
+            <span>Your skills</span>
+            <input className="input" value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="e.g. Python, SQL, React" />
+            <span className="small muted">Fit scores count a skill as proven only when something in your Experience shows it.</span>
           </label>
+
           <label className="field">
-            <span>Your skills (comma separated)</span>
-            <input className="input" value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="Python, React, PostgreSQL, AWS" />
-            <span className="small muted">
-              Skills only count on a resume when a project or job in your Vault shows them. Alerts tell you which ones still need proof.
-            </span>
+            <span>Never show titles containing</span>
+            <input className="input" value={excludes} onChange={(e) => setExcludes(e.target.value)} />
+            <span className="small muted">"Not interested" on a job can add words here.</span>
           </label>
+
           <div className="field">
             <span>Work authorization</span>
             <Toggle
               checked={!!p.needsSponsorship}
               onChange={(v) => setP({ ...p, needsSponsorship: v })}
-              label="I need visa sponsorship (skip postings that say they don't sponsor)"
+              label="I need visa sponsorship (hide jobs that say they don't sponsor)"
             />
           </div>
-          <div className="field">
-            <span>Only email me roles where I match at least</span>
-            <div className="seg" role="group" aria-label="Minimum skill match">
-              {[0, 30, 50, 70].map((m) => (
-                <button key={m} aria-pressed={(p.minMatch ?? 0) === m} onClick={() => setP({ ...p, minMatch: m })}>
-                  {m === 0 ? "Any match" : `${m}%`}
-                </button>
-              ))}
-            </div>
-            <span className="small muted">
-              Match combines skills (required ones count double, related skills half), years of experience and level. Every email
-              lists your strong areas and what you're lacking for each role.
-            </span>
-          </div>
-          <div className="field">
-            <span>Email alerts</span>
-            <Toggle checked={p.notify} onChange={(v) => setP({ ...p, notify: v })} label="Email me new matching jobs" />
-            {p.notify && <span className="small muted">Sent to {auth().currentUser?.email ?? "your sign-in email"}. Every email has a one-click unsubscribe link.</span>}
-            {p.notify && <TestAlert />}
-          </div>
+
           <div className="row">
-            <button className="btn btn--primary btn--sm" onClick={save} disabled={busy || !roleList.length}>
+            <button className="btn btn--primary btn--sm" onClick={() => save(current())} disabled={busy || !roleList.length}>
               {busy && <Spinner label="Saving" />}
               Save
             </button>
-            {saved && <span className="small ok-text">Saved. The radar now matches these roles.</span>}
+            {!roleList.length && <span className="small muted">Add at least one role.</span>}
+            {saved && <span className="small ok-text">Saved.</span>}
           </div>
           {error ? <ErrorNote error={error} /> : null}
         </div>
       </Card>
 
-      <Card
-        title="2 · Your experience"
-        aside={
-          <button className="btn btn--ghost btn--sm" onClick={() => go("vault")}>
-            Open Vault
-          </button>
-        }
-      >
-        <p className="small">
-          {counts.experience} experience · {counts.project} projects · {counts.education} education
-        </p>
-        <p className="small muted">Resumes and job-fit are built only from these records, so add everything you've done.</p>
-        <div className="row">
-          <button className="btn btn--sm" onClick={() => setImporting(importing === "resume" ? null : "resume")}>
-            Upload resume
-          </button>
-          <button className="btn btn--sm" onClick={() => setImporting(importing === "github" ? null : "github")}>
-            Import GitHub repos
-          </button>
-          <button className="btn btn--ghost btn--sm" onClick={() => go("vault")}>
-            Add manually
-          </button>
+      <Card title="Email alerts">
+        <div className="form">
+          <Toggle
+            checked={p.notify}
+            onChange={(v) => {
+              const next = { ...current(), notify: v };
+              setP(next);
+              if (roleList.length) void save(next);
+            }}
+            label="Email me new jobs that match"
+          />
+          {p.notify && (
+            <>
+              <p className="small muted">Sent to {auth().currentUser?.email}. Every email has a one-click unsubscribe link.</p>
+              <div className="field">
+                <span>Only email jobs where my fit is at least</span>
+                <div className="seg" role="group" aria-label="Minimum fit">
+                  {[0, 30, 50, 70].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      aria-pressed={(p.minMatch ?? 0) === m}
+                      onClick={() => {
+                        const next = { ...current(), minMatch: m };
+                        setP(next);
+                        if (roleList.length) void save(next);
+                      }}
+                    >
+                      {m === 0 ? "Any" : `${m}%`}
+                    </button>
+                  ))}
+                </div>
+                <span className="small muted">Fit combines skills (required ones count double), years of experience and level.</span>
+              </div>
+              <TestAlert />
+            </>
+          )}
         </div>
       </Card>
-      {importing === "resume" && <ImportCard onDone={() => setImporting(null)} />}
-      {importing === "github" && <GitHubImport onDone={() => setImporting(null)} />}
-
-      <Card title="3 · Companies to watch">
-        <p className="small">
-          {companies.items.length
-            ? `Watching ${companies.items.length}: ${companies.items.slice(0, 8).map((c) => c.name).join(", ")}${companies.items.length > 8 ? "…" : ""}`
-            : "No companies yet."}
-        </p>
-        <p className="small muted">Type company names (like "Stripe") or paste careers page links. Earlybird finds the official job board.</p>
-        <button className="btn btn--sm" onClick={() => go("radar")}>
-          {companies.items.length ? "Manage companies" : "Add companies"}
-        </button>
-      </Card>
     </>
+  );
+}
+
+/** Shown only until the three setup steps are done; each step links to the tab where it happens. */
+function GettingStarted({ hasRoles }: { hasRoles: boolean }) {
+  const { go } = useNav();
+  const vault = useVault();
+  const companies = useCompanies();
+  if (vault.loading || companies.loading) return null;
+  const steps: { done: boolean; label: string; tab?: Tab; action?: string }[] = [
+    { done: hasRoles, label: "Fill in what you're looking for below" },
+    { done: vault.items.length > 0, label: "Add your experience: upload your resume, import GitHub repos, or type it in", tab: "vault", action: "Open Experience" },
+    { done: companies.items.length > 0, label: "Add the companies you want to work at", tab: "radar", action: "Open Jobs" },
+  ];
+  if (steps.every((s) => s.done)) return null;
+  return (
+    <Card title="Getting started">
+      <ol className="setup-steps">
+        {steps.map((s, i) => (
+          <li key={i} className={s.done ? "is-done" : ""}>
+            <span className="setup-steps__dot" aria-hidden>
+              {s.done ? "✓" : i + 1}
+            </span>
+            <span className="setup-steps__label">{s.label}</span>
+            {!s.done && s.tab && (
+              <button className="btn btn--sm" onClick={() => go(s.tab!)}>
+                {s.action}
+              </button>
+            )}
+          </li>
+        ))}
+      </ol>
+    </Card>
   );
 }
 
@@ -239,7 +218,7 @@ function TestAlert() {
           setError(null);
           try {
             const r = await sendTestAlert();
-            setMsg(`Sent to ${r.sentTo} with ${r.jobs} job${r.jobs === 1 ? "" : "s"} from your radar. It usually arrives within a minute.`);
+            setMsg(`Sent to ${r.sentTo} with ${r.jobs} job${r.jobs === 1 ? "" : "s"} from your Jobs tab.`);
             setState("sent");
           } catch (e) {
             setError(e);

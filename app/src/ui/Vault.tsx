@@ -37,12 +37,12 @@ export function Vault() {
   return (
     <>
       <Card
-        title="Project Vault"
+        title="Add to your experience"
         aside={
           !editing && (
             <div className="row row--tight">
               <button className="btn btn--sm" onClick={() => setImporting(!importing)}>
-                Import resume
+                Upload resume
               </button>
               <button className="btn btn--sm" onClick={() => setGithub(!github)}>
                 GitHub repos
@@ -54,10 +54,7 @@ export function Vault() {
           )
         }
       >
-        <p className="muted small">
-          Your experience as structured facts. Tailored resumes are written <strong>only</strong> from these records, and every bullet
-          links back to one. Nothing here is invented.
-        </p>
+        <p className="muted small">Upload your resume, import GitHub repos, or add a job, project or degree yourself.</p>
       </Card>
 
       <HeaderCard />

@@ -67,9 +67,15 @@ service cloud.firestore {
       return (!('filters' in d) || (d.filters.titleKeywords is list && d.filters.titleKeywords.size() <= 50
                                     && d.filters.excludeKeywords is list && d.filters.excludeKeywords.size() <= 50
                                     && d.filters.locations is list && d.filters.locations.size() <= 50))
-        // Alerts only go to the account's own (Google-verified) address; the server ignores anything else.
+        // Alerts only go to the account's own verified address; the server ignores anything else.
         && (!('notifyEmail' in d) || d.notifyEmail == '' || d.notifyEmail == request.auth.token.email)
-        && (!('profile' in d) || validUserProfile(d.profile));
+        && (!('profile' in d) || validUserProfile(d.profile))
+        && (!('firstName' in d) || (str(d.firstName, 60) && d.firstName.size() > 0))
+        && (!('lastName' in d) || (str(d.lastName, 60) && d.lastName.size() > 0))
+        && (!('dateOfBirth' in d) || (d.dateOfBirth is string && d.dateOfBirth.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && (!('termsAcceptedAt' in d) || d.termsAcceptedAt is number)
+        && (!('privacyAcceptedAt' in d) || d.privacyAcceptedAt is number)
+        && (!('policyVersion' in d) || str(d.policyVersion, 20));
     }
 
     // What the user is looking for: drives radar filters and job-fit in alert emails.

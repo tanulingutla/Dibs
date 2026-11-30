@@ -1,9 +1,10 @@
+/* DESIGN MODE ONLY: sample records for layout previews. Never imported by the app itself. */
 import { collection, doc, getDocs, setDoc, writeBatch } from "firebase/firestore";
 import { createApplication, transition, type Application, type NewVaultRecord, type Status } from "@earlybird/shared";
 import { getFirebase } from "../firebase/app";
 import { auth } from "../firebase/auth";
-import { addCompanies, type Company } from "./radar";
-import { saveHeader, saveRecord } from "./vault";
+import { addCompanies, type Company } from "../data/radar";
+import { saveHeader, saveRecord } from "../data/vault";
 
 /**
  * Demo data for judges/testers: a fictional candidate's Vault, real public job boards to watch,
@@ -154,21 +155,3 @@ export async function loadDemoData(existingCompanies: Company[]): Promise<{ reco
   return { records: VAULT.length, apps: APPS.length, companies: added.filter((r) => r.outcome === "added").length };
 }
 
-/** Deletes everything Earlybird stores for this user (all subcollections + profile fields). */
-export async function deleteAllMyData(): Promise<number> {
-  const { db } = getFirebase();
-  let n = 0;
-  for (const sub of ["applications", "companies", "jobs", "vault", "resumes", "private"]) {
-    const snap = await getDocs(collection(db, "users", uid(), sub));
-    for (let i = 0; i < snap.docs.length; i += 400) {
-      const b = writeBatch(db);
-      snap.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref));
-      await b.commit();
-    }
-    n += snap.size;
-  }
-  const b = writeBatch(db);
-  b.delete(doc(db, "users", uid()));
-  await b.commit();
-  return n;
-}

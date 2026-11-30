@@ -2,15 +2,15 @@ import { createContext, useContext } from "react";
 
 export type Tab = "profile" | "radar" | "tracker" | "resume" | "vault" | "insights" | "ask" | "settings";
 
-export const TABS: { id: Tab; label: string }[] = [
-  { id: "profile", label: "Profile" },
-  { id: "radar", label: "Radar" },
-  { id: "tracker", label: "Tracker" },
-  { id: "resume", label: "Resume" },
-  { id: "vault", label: "Vault" },
-  { id: "insights", label: "Insights" },
-  { id: "ask", label: "Ask" },
-  { id: "settings", label: "Settings" },
+export const TABS: { id: Tab; label: string; title: string; blurb: string }[] = [
+  { id: "profile", label: "Profile", title: "Profile", blurb: "What you're looking for. This decides which jobs you see and get emailed about." },
+  { id: "vault", label: "Experience", title: "Experience", blurb: "Your jobs, projects and education. Fit scores and resumes use only what's here." },
+  { id: "radar", label: "Jobs", title: "Jobs", blurb: "The companies you follow and their open roles that match your profile." },
+  { id: "tracker", label: "Applications", title: "Applications", blurb: "Every job you've saved or applied to, and where each one stands." },
+  { id: "resume", label: "Resume", title: "Resume", blurb: "A one-page resume for a specific job, written only from your Experience." },
+  { id: "insights", label: "Insights", title: "Insights", blurb: "How your search is going: replies, interviews, and how quickly you apply." },
+  { id: "ask", label: "Ask AI", title: "Ask AI", blurb: "Questions about your own search, answered from your data." },
+  { id: "settings", label: "Settings", title: "Settings", blurb: "On-device AI, privacy, and your account." },
 ];
 
 export interface NavState {

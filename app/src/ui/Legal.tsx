@@ -42,7 +42,9 @@ export function Privacy() {
 
       <h2>What we store</h2>
       <ul>
-        <li>Your Google account name and email address, used to sign you in and to send your job alerts.</li>
+        <li>Your first and last name, email address and date of birth, which you give when you create an account. Your date of birth is used only to confirm you're old enough to use {APP_NAME}.</li>
+        <li>Your password is handled by Firebase Authentication (Google). We never see or store it.</li>
+        <li>When you accepted the Terms of Use and this Privacy Policy, and which version.</li>
         <li>What you enter: target roles, level, locations, skills, work-authorization preference, resume header, and the experience, project and education records in your Vault.</li>
         <li>The companies you follow, the job postings that matched, your applications and their status history, resumes you generate, and the reasons you give when you dismiss a job.</li>
       </ul>
@@ -83,7 +85,7 @@ export function Privacy() {
 
       <h2>Emails we send</h2>
       <p>
-        Job alerts go only to your Google account's email address and are delivered through our email provider (Resend). Every alert has a
+        Job alerts go only to your account's email address, after you confirm it, and are delivered through our email provider (Resend). We also send account emails (address confirmation and password reset) through Firebase Authentication. Every alert has a
         one-click unsubscribe link, and you can turn alerts off in your profile.
       </p>
 
@@ -96,8 +98,8 @@ export function Privacy() {
         <li>Records of sent alert emails are deleted after 7 days. Cached AI readings of public job postings are deleted after 45 days.</li>
       </ul>
 
-      <h2>Children</h2>
-      <p>{APP_NAME} is not intended for children under 13.</p>
+      <h2>Age</h2>
+      <p>You must be at least 16 to create an account.</p>
 
       <h2>Changes and contact</h2>
       <p>
@@ -110,13 +112,16 @@ export function Privacy() {
 export function Terms() {
   return (
     <LegalPage title="Terms of Use">
-      <p>By using {APP_NAME} you agree to these terms.</p>
+      <p>By creating an account or using {APP_NAME} you agree to these terms. You must be at least 16.</p>
 
       <h2>The service</h2>
       <p>
         {APP_NAME} is free and provided as-is. It started as a hackathon project and may change or stop. It reads public job boards and
         companies' careers pages, links you to the official application pages, and never applies on your behalf.
       </p>
+
+      <h2>Your account</h2>
+      <p>Keep your password private and give accurate details when you sign up. You can delete your account at any time in Settings.</p>
 
       <h2>Your content</h2>
       <p>

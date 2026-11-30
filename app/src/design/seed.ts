@@ -4,7 +4,7 @@
  */
 import { ashby, greenhouse, lever, type NormalizedJob } from "@earlybird/shared";
 import { getDocs, collection, doc, updateDoc, getFirestore } from "firebase/firestore";
-import { loadDemoData } from "../data/demo";
+import { loadDemoData } from "./demoData";
 import { saveProfile, filtersFor } from "../data/profile";
 import { applyPlan, type Company } from "../data/radar";
 import waymo from "../../../shared/src/ats/fixtures/greenhouse-waymo.json";

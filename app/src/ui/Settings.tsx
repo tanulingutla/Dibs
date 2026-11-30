@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
-import { deleteAccount } from "../firebase/auth";
+import { authErrorMessage, deleteAccount } from "../firebase/auth";
 import { downloadOnDeviceModel, onDeviceAvailability, type DeviceAvailability } from "../ai/hybrid";
 import { usePrivateMode } from "../ai/privacy";
 import { rcString } from "../firebase/remoteConfig";
-import { deleteAllMyData, loadDemoData } from "../data/demo";
-import { useCompanies } from "../data/radar";
-import { IS_EXTENSION } from "../config";
+import { deleteAllMyData } from "../data/account";
 import { Card, ErrorNote, Spinner, Toggle } from "./common";
-import { JdQuickRead } from "./JdQuickRead";
-import { useNav } from "./nav";
 
 const STATUS_TEXT: Record<DeviceAvailability, string> = {
   available: "Ready. Gemini Nano is downloaded, so AI runs on this device first.",
@@ -76,99 +72,94 @@ export function Settings() {
         </p>
       </Card>
 
-      <Card title="Try the AI">
-        <JdQuickRead embedded />
-      </Card>
-
-      <DataCard />
+      <AccountCard />
     </>
   );
 }
 
-function DataCard() {
-  const companies = useCompanies();
-  const { go } = useNav();
-  const [busy, setBusy] = useState<"demo" | "delete" | "account" | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [error, setError] = useState<unknown>(null);
+/** Your data and account. Deleting the account needs your password (Firebase requires a recent sign-in). */
+function AccountCard() {
+  const [busy, setBusy] = useState<"data" | "account" | null>(null);
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [password, setPassword] = useState("");
 
   return (
-    <Card title="Your data">
-      <p className="small muted">
-        Demo data adds a fictional candidate's Vault, a tracker history across every status, and three real public job boards (Waymo,
-        Palantir, OpenAI) to watch.
-      </p>
-      <div className="row">
+    <Card title="Account">
+      <div className="account-row">
+        <div>
+          <strong>Delete all my data</strong>
+          <p className="small muted">Removes your profile details, experience, companies, jobs, applications and resumes. Your account stays.</p>
+        </div>
         <button
-          className="btn btn--sm"
-          disabled={!!busy || companies.loading}
-          onClick={async () => {
-            setBusy("demo");
-            setError(null);
-            try {
-              const r = await loadDemoData(companies.items);
-              setMsg(`Added ${r.records} Vault records, ${r.apps} applications and ${r.companies} companies.`);
-            } catch (e) {
-              setError(e);
-            } finally {
-              setBusy(null);
-            }
-          }}
-        >
-          {busy === "demo" && <Spinner label="Loading" />}
-          Load demo data
-        </button>
-        <button
-          className="btn btn--ghost btn--sm btn--danger"
+          className="btn btn--sm btn--danger"
           disabled={!!busy}
           onClick={async () => {
-            if (!confirm("Delete everything Earlybird stores for you: tracker, radar, Vault and resumes? This can't be undone.")) return;
-            setBusy("delete");
-            setError(null);
+            if (!confirm("Delete all your Earlybird data? This can't be undone.")) return;
+            setBusy("data");
+            setError("");
             try {
               const n = await deleteAllMyData();
               setMsg(`Deleted ${n} items.`);
             } catch (e) {
-              setError(e);
+              setError(authErrorMessage(e));
             } finally {
               setBusy(null);
             }
           }}
         >
-          {busy === "delete" && <Spinner label="Deleting" />}
-          Delete all my data
+          {busy === "data" && <Spinner label="Deleting" />}
+          Delete data
         </button>
-        <button
-          className="btn btn--ghost btn--sm btn--danger"
-          disabled={!!busy}
-          onClick={async () => {
-            if (!confirm("Delete your Earlybird account and everything stored for it? Alerts stop immediately. This can't be undone.")) return;
+      </div>
+      <div className="account-row">
+        <div>
+          <strong>Delete my account</strong>
+          <p className="small muted">Closes your account and deletes everything stored for it. Alerts stop immediately.</p>
+        </div>
+        {!confirming && (
+          <button className="btn btn--sm btn--danger" disabled={!!busy} onClick={() => setConfirming(true)}>
+            Delete account
+          </button>
+        )}
+      </div>
+      {confirming && (
+        <form
+          className="row"
+          onSubmit={async (e) => {
+            e.preventDefault();
             setBusy("account");
-            setError(null);
+            setError("");
             try {
-              await deleteAccount();
-            } catch (e) {
-              setError(e);
+              await deleteAccount(password);
+            } catch (err) {
+              setError(authErrorMessage(err));
               setBusy(null);
             }
           }}
         >
-          {busy === "account" && <Spinner label="Deleting account" />}
-          Delete my account
-        </button>
-      </div>
-      {msg && (
-        <p className="small ok-text" role="status">
-          {msg}{" "}
-          {msg.startsWith("Added") && (
-            <button className="link-btn" onClick={() => go("radar")}>
-              Open Radar
-            </button>
-          )}
-        </p>
+          <input
+            className="input"
+            type="password"
+            placeholder="Your password"
+            aria-label="Your password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            style={{ maxWidth: 240 }}
+          />
+          <button className="btn btn--sm btn--danger" type="submit" disabled={!password || !!busy}>
+            {busy === "account" && <Spinner label="Deleting account" />}
+            Permanently delete
+          </button>
+          <button className="btn btn--ghost btn--sm" type="button" onClick={() => { setConfirming(false); setPassword(""); }}>
+            Cancel
+          </button>
+        </form>
       )}
-      {error ? <ErrorNote error={error} /> : null}
-      {!IS_EXTENSION && <p className="small muted">Tip: the Chrome extension adds "Import open tabs", AI page scans and on-device Gmail updates.</p>}
+      {msg && <p className="small ok-text" role="status">{msg}</p>}
+      {error && <p className="auth__error" role="alert">{error}</p>}
     </Card>
   );
 }
