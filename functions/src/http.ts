@@ -1,7 +1,7 @@
 /** Outbound HTTP for the poller: identified user agent, timeouts, and conditional requests (ETag). */
 import type { FetchJson } from "../../shared/src/index";
 
-export const UA = "EarlybirdJobRadar/0.3 (job alerts; reads public job feeds and careers pages)";
+export const UA = "DibsJobRadar/0.3 (job alerts; reads public job feeds and careers pages)";
 
 export class HttpError extends Error {
   constructor(

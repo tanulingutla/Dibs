@@ -1,4 +1,4 @@
-# Earlybird
+# Dibs
 
 **Catch new jobs within minutes, apply with an honest tailored resume, and track everything.**
 A Chrome extension (MV3 side panel) and web dashboard built on Firebase, with **hybrid AI**: Gemini Nano runs on your device first, and Firebase AI Logic falls back to cloud Gemini only when it has to.
@@ -12,14 +12,14 @@ Early-career applicants lose on two fronts:
 1. **Timing.** Popular roles get hundreds of applicants in the first day. People who apply in the first hours are far more likely to be seen, but nobody can refresh 40 career sites all day.
 2. **Trust.** "AI resume" tools pad resumes with skills, metrics and titles the candidate never had. Recruiters catch it, and candidates get burned in interviews.
 
-Earlybird watches companies' **official** job feeds every 2 minutes and emails you the moment a matching role appears. It writes resumes **only from facts you entered**, and every bullet is traceable and checked. It tracks every application, reading your inbox **on-device** so your email never reaches a server.
+Dibs watches companies' **official** job feeds every 2 minutes and emails you the moment a matching role appears. It writes resumes **only from facts you entered**, and every bullet is traceable and checked. It tracks every application, reading your inbox **on-device** so your email never reaches a server.
 
 ## Features
 
 | | |
 |---|---|
-| **Profile & onboarding** | Sign in with Google, then tell Earlybird the roles you want, your level, locations and skills. Upload your **resume PDF** (read in the browser, never uploaded) or **import GitHub repos**; both become structured Vault records. The profile drives what the radar matches. |
-| **Job Radar** | Add any number of companies by **typing their names** (Earlybird finds the official Greenhouse, Ashby or Lever board, skipping abandoned ones) or pasting career URLs, or importing open tabs. Earlybird detects the applicant tracking system (Greenhouse, Lever, Ashby, Workday; also embedded boards found in a careers page's HTML) and uses its public feed. Sites without a feed get an **AI page scan** that can only pick links that exist on the page. A Cloud Function polls every 2 minutes and emails new matches with minutes since posting, the official apply link, a deep link, **your match %, the projects to use and the skills you are missing**. Radar cards show the same fit. |
+| **Profile & onboarding** | Sign in with Google, then tell Dibs the roles you want, your level, locations and skills. Upload your **resume PDF** (read in the browser, never uploaded) or **import GitHub repos**; both become structured Vault records. The profile drives what the radar matches. |
+| **Job Radar** | Add any number of companies by **typing their names** (Dibs finds the official Greenhouse, Ashby or Lever board, skipping abandoned ones) or pasting career URLs, or importing open tabs. Dibs detects the applicant tracking system (Greenhouse, Lever, Ashby, Workday; also embedded boards found in a careers page's HTML) and uses its public feed. Sites without a feed get an **AI page scan** that can only pick links that exist on the page. A Cloud Function polls every 2 minutes and emails new matches with minutes since posting, the official apply link, a deep link, **your match %, the projects to use and the skills you are missing**. Radar cards show the same fit. |
 | **Honest resume tailoring** | The **Project Vault** stores your experience as structured records. For a job: JD skills are extracted, **each record is scored in its own call**, ranking happens **in code**, and bullets are written from numbered source lines. Every bullet carries `source_record_id`. A **verification pass** (deterministic checks plus an AI fact-check against the exact source line) flags any invented number, date, technology or employer. Flagged bullets are kept out of the PDF until you fix them. A **gap report** lists missing JD skills with questions ("Did your Telemetry dashboard project use PostgreSQL?"); answering yes adds the skill to that record as evidence. |
 | **Tracker** | Statuses Found → Applied → Assessment → Interview → Offer / Rejected, with full history. Clicking **Apply** from the radar opens the official page, then asks "Did you submit?" and marks the card Applied. |
 | **Gmail, on-device** | With `gmail.readonly` via `chrome.identity`, application emails are classified **only on device** (Gemini Nano with `ONLY_ON_DEVICE`, plus a rule fallback) as applied / rejection / interview / assessment / offer, and the matching card is updated. Automatic updates never move a card backwards. Only the status change is stored; neither subject nor body is saved. |
@@ -58,7 +58,7 @@ getGenerativeModel(getAI(app, { backend: new GoogleAIBackend(), useLimitedUseApp
 ## How scanning and matching work
 
 **Scanning.** Each company's official source is read every 2 minutes:
-- Public job-board APIs: Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Recruitee, Workable and Personio. Add a company by name and Earlybird finds its board.
+- Public job-board APIs: Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Recruitee, Workable and Personio. Add a company by name and Dibs finds its board.
 - Company careers pages without a job system: schema.org `JobPosting` data on the page or on the job pages it links to (only new links are opened).
 - Conditional requests (ETag), so an unchanged feed costs a 304 instead of a full download.
 
@@ -164,7 +164,7 @@ Requirements: Node 20+, Chrome 139+ (for on-device AI), a Firebase project on th
    echo "DASHBOARD_URL=https://<project>.web.app" > functions/.env   # used in email links (gitignored)
    npx firebase-tools deploy --only hosting,functions,firestore,remoteconfig
    ```
-8. **On-device AI.** Enable `chrome://flags/#prompt-api-for-gemini-nano` and `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, relaunch Chrome, then open **Settings → Download Gemini Nano** in Earlybird.
+8. **On-device AI.** Enable `chrome://flags/#prompt-api-for-gemini-nano` and `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, relaunch Chrome, then open **Settings → Download Gemini Nano** in Dibs.
 
 ## Try it in two minutes
 

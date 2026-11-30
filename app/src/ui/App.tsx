@@ -12,8 +12,10 @@ import { Insights } from "./Insights";
 import { NavContext, TABS, navFromUrl, type Nav, type NavState, type Tab } from "./nav";
 import { Profile } from "./Profile";
 import { Radar } from "./Radar";
-import { Logo } from "./Logo";
+import { Logo, Wordmark } from "./Logo";
 import { AuthScreen } from "./AuthScreen";
+import { Landing } from "./Landing";
+import { usePath } from "./route";
 import { Privacy, Terms } from "./Legal";
 import { Resume } from "./Resume";
 import { Settings } from "./Settings";
@@ -21,16 +23,16 @@ import { Tracker } from "./Tracker";
 import { Vault } from "./Vault";
 
 export function App() {
-  // Public pages (no sign-in needed): linked from the sign-in screen and from Google's OAuth consent screen.
-  const path = location.pathname.replace(/\/$/, "");
+  // Public pages (no sign-in needed).
+  const path = usePath();
   if (path === "/privacy") return <Privacy />;
   if (path === "/terms") return <Terms />;
 
   if (missingConfig.length) return <SetupNeeded />;
-  return <AuthGate />;
+  return <AuthGate path={path} />;
 }
 
-function AuthGate() {
+function AuthGate({ path }: { path: string }) {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [rcReady, setRcReady] = useState(false);
   useEffect(() => {
@@ -44,7 +46,12 @@ function AuthGate() {
         <Spinner label="Starting" />
       </div>
     );
-  if (!user) return <AuthScreen />;
+  if (!user) {
+    // The extension's side panel goes straight to sign-in; the website shows the home page first.
+    if (path === "/signup" || path === "/signin" || IS_EXTENSION) return <AuthScreen key={path} initialMode={path === "/signup" ? "signup" : "signin"} />;
+    return <Landing />;
+  }
+  if (path === "/signup" || path === "/signin") history.replaceState(null, "", "/");
   return <Shell user={user} />;
 }
 
@@ -88,8 +95,7 @@ function Shell({ user }: { user: User }) {
       <div className={`shell ${IS_EXTENSION ? "shell--panel" : "shell--web"}`}>
         <header className="topbar">
           <div className="brand">
-            <Logo size={22} />
-            <span>{APP_NAME}</span>
+            <Wordmark size={22} />
           </div>
           {privateMode && (
             <button className="chip chip--private" title="All AI runs on-device only" onClick={() => value.go("settings")}>
@@ -235,7 +241,7 @@ function OpenInExtension() {
   }, [fromEmail, job, extId]);
 
   if (state !== "opened") return null;
-  return <div className="note note--info">Opened this job in the Earlybird extension. You can also work on it here.</div>;
+  return <div className="note note--info">Opened this job in the Dibs extension. You can also work on it here.</div>;
 }
 
 function SetupNeeded() {

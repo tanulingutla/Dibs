@@ -56,7 +56,7 @@ export function ageOn(dateOfBirth: string, today = new Date()): number {
 /** Create an account, store the profile and consent, and send the email verification link. */
 export async function signUp(input: SignUpInput): Promise<User> {
   if (!input.acceptedTerms || !input.acceptedPrivacy) throw new Error("Please accept the Terms of Use and the Privacy Policy.");
-  if (!(ageOn(input.dateOfBirth) >= MIN_AGE)) throw new Error(`You need to be at least ${MIN_AGE} to use Earlybird.`);
+  if (!(ageOn(input.dateOfBirth) >= MIN_AGE)) throw new Error(`You need to be at least ${MIN_AGE} to use Dibs.`);
   const { user } = await createUserWithEmailAndPassword(auth(), input.email.trim(), input.password);
   const firstName = input.firstName.trim();
   const lastName = input.lastName.trim();

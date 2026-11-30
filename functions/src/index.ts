@@ -1,5 +1,5 @@
 /**
- * Earlybird Cloud Functions
+ * Dibs Cloud Functions
  *  - pollRadar         every 2 min: poll each shared feed that is due (once, however many users follow it),
  *                      fan genuinely new postings out to followers, email each user one fit summary.
  *                      A lease lock guarantees runs never overlap (no duplicate emails).
@@ -148,11 +148,11 @@ export const unsubscribe = onRequest({ region: REGION, cors: false }, async (req
     .status(ok ? 200 : 400)
     .type("html")
     .send(
-      `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Earlybird</title>` +
+      `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dibs</title>` +
         `<body style="font-family:system-ui,sans-serif;max-width:480px;margin:15vh auto;padding:0 16px;line-height:1.5">` +
         (ok
-          ? `<h1 style="font-size:20px">You're unsubscribed</h1><p>Earlybird won't email you job alerts. You can turn them back on in your profile.</p>`
-          : `<h1 style="font-size:20px">This link isn't valid</h1><p>Turn alerts off in Earlybird under Profile → Email alerts.</p>`) +
+          ? `<h1 style="font-size:20px">You're unsubscribed</h1><p>Dibs won't email you job alerts. You can turn them back on in your profile.</p>`
+          : `<h1 style="font-size:20px">This link isn't valid</h1><p>Turn alerts off in Dibs under Profile → Email alerts.</p>`) +
         `</body>`,
     );
 });

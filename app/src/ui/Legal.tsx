@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { APP_NAME } from "../config";
-import { Logo } from "./Logo";
+import { Wordmark } from "./Logo";
 
 const UPDATED = "November 30, 2026";
 const CONTACT = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined) || "";
@@ -19,8 +19,7 @@ function LegalPage({ title, children }: { title: string; children: ReactNode }) 
   return (
     <main className="legal">
       <a className="legal__brand" href="/">
-        <Logo size={22} />
-        <span>{APP_NAME}</span>
+        <Wordmark size={22} />
       </a>
       <h1>{title}</h1>
       <p className="muted small">Last updated {UPDATED}</p>

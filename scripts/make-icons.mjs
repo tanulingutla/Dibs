@@ -24,14 +24,20 @@ function icon(size) {
       let disc = 0, mark = 0;
       for (let sy = 0; sy < S; sy++) for (let sx = 0; sx < S; sx++) {
         const u = ((x + (sx + 0.5) / S) / size) * 32, v = ((y + (sy + 0.5) / S) / size) * 32;
-        const inDisc = (u - 16) ** 2 + (v - 16) ** 2 <= 15 ** 2;
-        // wing: region between two arcs
-        const inWing = inDisc && (u - 22) ** 2 + (v - 24) ** 2 <= 12 ** 2 && (u - 25) ** 2 + (v - 28) ** 2 > 11 ** 2 && v < 22 && u > 8;
-        if (inDisc) disc++;
-        if (inWing) mark++;
+        // Dibs mark (same geometry as app/src/ui/Logo.tsx): rounded lime tile, "d" ring + stem, flag.
+        const rr = 8, inTile = (() => {
+          const dx = Math.max(1 + rr - u, 0, u - (31 - rr)), dy = Math.max(1 + rr - v, 0, v - (31 - rr));
+          return u >= 1 && u <= 31 && v >= 1 && v <= 31 && dx * dx + dy * dy <= rr * rr;
+        })();
+        const d = Math.hypot(u - 13.5, v - 19.6);
+        const inRing = d >= 5.4 - 1.8 && d <= 5.4 + 1.8;
+        const inStem = u >= 18.3 && u <= 21.9 && v >= 6.6 && v <= 26.8;
+        const inFlag = u >= 21.9 && u <= 27.2 && Math.abs(v - 9.3) <= 2.7 * (1 - (u - 21.9) / 5.3);
+        if (inTile) disc++;
+        if (inTile && (inRing || inStem || inFlag)) mark++;
       }
-      const n = S * S, a = disc / n, w = mark / n;
-      // Lime disc (#a6e22e) with a near-black mark (#0f1406), matching the app logo.
+      const n = S * S, a = disc / n, w = disc ? mark / disc : 0;
+      // Lime tile (#a6e22e) with a near-black mark (#0f1406).
       const r = Math.round(0xa6 * (1 - w) + 0x0f * w), g = Math.round(0xe2 * (1 - w) + 0x14 * w), b = Math.round(0x2e * (1 - w) + 0x06 * w);
       row.push(r, g, b, Math.round(a * 255));
     }

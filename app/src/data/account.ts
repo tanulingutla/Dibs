@@ -8,7 +8,7 @@ function uid(): string {
   return u.uid;
 }
 
-/** Deletes everything Earlybird stores for this user (all subcollections + profile fields). */
+/** Deletes everything Dibs stores for this user (all subcollections + profile fields). */
 export async function deleteAllMyData(): Promise<number> {
   const { db } = getFirebase();
   let n = 0;

@@ -2,20 +2,33 @@ import { useState, type FormEvent } from "react";
 import { APP_NAME } from "../config";
 import { ageOn, authErrorMessage, MIN_AGE, resetPassword, signInWithPassword, signUp } from "../firebase/auth";
 import { Spinner } from "./common";
-import { Logo } from "./Logo";
+import { Wordmark } from "./Logo";
+import { go, navigate } from "./route";
+import { IS_EXTENSION } from "../config";
 
 type Mode = "signin" | "signup" | "reset";
 
 /** Sign in, create an account, or reset a password. */
-export function AuthScreen() {
-  const [mode, setMode] = useState<Mode>("signup");
+export function AuthScreen({ initialMode = "signup" }: { initialMode?: Mode }) {
+  const [mode, setModeState] = useState<Mode>(initialMode);
+  // Keep the address bar in step with the form (so Back and shared links work).
+  const setMode = (m: Mode) => {
+    setModeState(m);
+    if (!IS_EXTENSION && m !== "reset") history.replaceState(null, "", m === "signup" ? "/signup" : "/signin");
+  };
   return (
     <main className="auth">
-      <div className="auth__brand">
-        <Logo size={30} />
-        <span>{APP_NAME}</span>
+      <div className="auth__top">
+        <a href="/" className="auth__brand" onClick={IS_EXTENSION ? undefined : navigate("/")} aria-label={`${APP_NAME} home`}>
+          <Wordmark size={28} />
+        </a>
+        {!IS_EXTENSION && (
+          <button className="link-btn small" onClick={() => go("/")}>
+            ← Back
+          </button>
+        )}
       </div>
-      <p className="auth__lede">New roles at the companies you follow, emailed minutes after they're posted.</p>
+      <p className="auth__lede">{mode === "signin" ? "Welcome back." : "Create your account. It takes a minute."}</p>
       <section className="auth__card" aria-labelledby="auth-title">
         {mode !== "reset" && (
           <div className="auth__switch" role="tablist" aria-label="Account">

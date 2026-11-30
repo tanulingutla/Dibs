@@ -143,14 +143,14 @@ export function buildNewJobsEmail(
   const deepLink = (id: string) => `${base}/open?job=${encodeURIComponent(id)}`;
 
   const text = [
-    `Earlybird found ${sorted.length} new job${sorted.length === 1 ? "" : "s"} matching your filters:`,
+    `Dibs found ${sorted.length} new job${sorted.length === 1 ? "" : "s"} matching your filters:`,
     "",
     ...sorted.flatMap(({ id, job }) => [
       `• ${job.title} | ${job.company}${job.location ? ` | ${job.location}` : ""}`,
       `  ${describeAge(job, now)}`,
       ...fitText(fits[id]),
       `  Apply (official): ${job.applyUrl}`,
-      `  Open in Earlybird: ${deepLink(id)}`,
+      `  Open in Dibs: ${deepLink(id)}`,
       "",
     ]),
     ...(opts.more ? [`${opts.more} more on your radar: ${base}/?tab=radar`, ""] : []),
@@ -168,14 +168,14 @@ export function buildNewJobsEmail(
         <div style="color:#4b7a0c;font-weight:600;font-size:13px;margin-bottom:10px">${esc(describeAge(job, now))}</div>
         ${fitHtml(fits[id])}
         <a href="${esc(job.applyUrl)}" style="background:#a6e22e;color:#0f1406;text-decoration:none;padding:8px 14px;border-radius:5px;font-weight:600;display:inline-block">Apply on official site</a>
-        <a href="${esc(deepLink(id))}" style="color:#4b7a0c;margin-left:12px;font-weight:600">Tailor resume in Earlybird</a>
+        <a href="${esc(deepLink(id))}" style="color:#4b7a0c;margin-left:12px;font-weight:600">Tailor resume in Dibs</a>
       </td></tr>`,
     )
     .join("");
 
   const html = `<!doctype html><html><body style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f7f7f4;margin:0;padding:24px">
   <table role="presentation" width="100%" style="max-width:560px;margin:0 auto;background:#fff;border-radius:10px;padding:20px 24px">
-    <tr><td style="font-size:13px;color:#888;text-transform:uppercase;letter-spacing:.05em">Earlybird job radar</td></tr>
+    <tr><td style="font-size:13px;color:#888;text-transform:uppercase;letter-spacing:.05em">Dibs</td></tr>
     <tr><td style="font-size:20px;font-weight:700;padding:6px 0 4px">${sorted.length} new job${sorted.length === 1 ? "" : "s"} for you</td></tr>
     ${rows}
     <tr><td style="color:#888;font-size:12px;padding-top:14px">Apply links go to the company's own careers site / applicant tracking system only.

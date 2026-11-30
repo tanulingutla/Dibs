@@ -1,4 +1,4 @@
-# Earlybird: Devpost submission text
+# Dibs: Devpost submission text
 
 **Tagline:** Catch new jobs within minutes, apply with an honest tailored resume, and track everything, with AI that runs on your device first.
 
@@ -11,10 +11,10 @@ Early-career job seekers lose twice. Popular roles get flooded within a day, so 
 ## What it does
 
 - **Profile in two minutes.** Sign in with Google, set target roles, level, locations and skills, then upload a resume PDF or import GitHub repos. Both become structured Vault records.
-- **Job Radar.** Type company names (Earlybird finds the official job board) or paste any number of career URLs, or import your open tabs. Earlybird detects each company's applicant tracking system (Greenhouse, Lever, Ashby, Workday, or an embedded board found in the careers page HTML) and reads its **official public feed**. A Cloud Function polls every 2 minutes and emails you new matches with the role, the minutes since posting, the official apply link, a deep link into the app, and a job-fit summary: your match %, which of your projects to use, and the skills you are missing. Sites with no feed get an AI page scan that can only choose links that actually exist on the page.
+- **Job Radar.** Type company names (Dibs finds the official job board) or paste any number of career URLs, or import your open tabs. Dibs detects each company's applicant tracking system (Greenhouse, Lever, Ashby, Workday, or an embedded board found in the careers page HTML) and reads its **official public feed**. A Cloud Function polls every 2 minutes and emails you new matches with the role, the minutes since posting, the official apply link, a deep link into the app, and a job-fit summary: your match %, which of your projects to use, and the skills you are missing. Sites with no feed get an AI page scan that can only choose links that actually exist on the page.
 - **Matching that explains itself.** Every posting is read into required vs. nice-to-have skills, years, level, sponsorship and salary (Gemini on the server, once per posting, grounded in the text; rules as fallback). The fit score weights required skills double, gives half credit for related skills, checks experience years and level from your Vault, blocks postings that won't sponsor if you need it, and uses embeddings to spot similar work. Alert emails list your strong areas (with proof), what you're lacking, and which projects to use. "Not interested" feedback tunes future matches.
 - **Honest resume tailoring.** Your Project Vault holds your real experience as structured records.
-  - For each job, Earlybird extracts the JD skills, scores every record in its own AI call, and ranks the records in code.
+  - For each job, Dibs extracts the JD skills, scores every record in its own AI call, and ranks the records in code.
   - It writes bullets from numbered source lines. Every bullet carries its `source_record_id`.
   - A verification pass flags any number, date, technology or employer that isn't in the source. Flagged bullets stay out of the PDF.
   - A gap report asks about missing skills ("Did your Telemetry dashboard project use PostgreSQL?") instead of assuming.
@@ -71,7 +71,7 @@ Chrome Web Store release with production App Check, more ATS adapters (SmartRecr
 
 ---
 
-## Judging criteria: how Earlybird addresses each
+## Judging criteria: how Dibs addresses each
 
 ### Technological Implementation
 
@@ -101,7 +101,7 @@ Chrome Web Store release with production App Check, more ATS adapters (SmartRecr
 *A credible, specific case for solving a real problem for a real audience?*
 
 - **Audience:** students and early-career engineers applying to dozens of companies, the group most affected by fast-filling postings and most tempted by resume inflation.
-- **Problem 1, timing.** Earlybird watches official feeds every 2 minutes and measures it: Insights reports the median minutes from posting to applying and how many applications were sent within 60 minutes.
+- **Problem 1, timing.** Dibs watches official feeds every 2 minutes and measures it: Insights reports the median minutes from posting to applying and how many applications were sent within 60 minutes.
 - **Problem 2, trust.** Every bullet traces to a Vault record, invented metrics, technologies and employers are flagged and excluded, and gaps become honest questions. Candidates can defend every line in an interview.
 - **Problem 3, privacy and tracking overhead.** Applications update themselves from email, while email content never leaves the device.
 - **Cost and reach.** On-device inference is free and works offline for the per-record steps, and the cloud fallback keeps it working on machines without Nano.

@@ -58,7 +58,7 @@ export function GmailSync({ apps }: { apps: Application[] }) {
     return (
       <Card title="Gmail updates">
         <p className="small muted">
-          Install the Earlybird Chrome extension to auto-update statuses from your inbox. Emails are read and classified on your device by
+          Install the Dibs Chrome extension to auto-update statuses from your inbox. Emails are read and classified on your device by
           Gemini Nano; they never reach our servers.
         </p>
       </Card>

@@ -1,6 +1,6 @@
 declare const __IS_EXTENSION__: boolean;
 
-export const APP_NAME = "Earlybird";
+export const APP_NAME = "Dibs";
 export const IS_EXTENSION = __IS_EXTENSION__;
 
 const e = import.meta.env;

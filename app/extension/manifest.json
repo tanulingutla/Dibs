@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "Earlybird: Job Radar",
-  "short_name": "Earlybird",
+  "name": "Dibs: new job alerts",
+  "short_name": "Dibs",
   "version": "0.1.0",
   "description": "Catch new jobs within minutes, apply with an honest tailored resume, and track everything. Hybrid on-device AI.",
   "minimum_chrome_version": "139",
   "action": {
-    "default_title": "Open Earlybird"
+    "default_title": "Open Dibs"
   },
   "side_panel": {
     "default_path": "sidepanel.html"

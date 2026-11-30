@@ -96,7 +96,7 @@ function AccountCard() {
           className="btn btn--sm btn--danger"
           disabled={!!busy}
           onClick={async () => {
-            if (!confirm("Delete all your Earlybird data? This can't be undone.")) return;
+            if (!confirm("Delete all your Dibs data? This can't be undone.")) return;
             setBusy("data");
             setError("");
             try {

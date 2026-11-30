@@ -575,7 +575,7 @@ function Companies({ companies, loading, filters }: { companies: Company[]; load
           {notFound.length > 0 && (
             <p className="small note note--warn" role="status">
               Couldn't find an official job board for <strong>{notFound.join(", ")}</strong>. Paste the company's careers page link
-              instead (for example careers.company.com) and Earlybird will detect its job system from the page.
+              instead (for example careers.company.com) and Dibs will detect its job system from the page.
             </p>
           )}
           {baselining && (
