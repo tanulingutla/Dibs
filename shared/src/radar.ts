@@ -49,6 +49,17 @@ export interface PollPlan {
 
 export const MAX_SEEN_IDS = 5000;
 export const MAX_BASELINE_MATCHES = 60;
+/** Only postings from the last 2 days are shown, stored and emailed. */
+export const MAX_POSTING_AGE_MS = 2 * 24 * 3_600_000;
+
+/**
+ * Is this posting within the freshness window? Postings without a date count as fresh only when
+ * they were just detected (we know they're new because they weren't on the board before).
+ */
+export function isFresh(postedAt: number | null, now: number, maxAgeMs = MAX_POSTING_AGE_MS, justDetected = false): boolean {
+  if (postedAt === null) return justDetected;
+  return now - postedAt <= maxAgeMs;
+}
 
 export function feedOf(company: Pick<CompanyDoc, "ats" | "careersUrl">): string {
   return company.ats ? feedKey(company.ats) : `custom:${company.careersUrl}`;
@@ -66,7 +77,7 @@ export function planPoll(
   jobs: NormalizedJob[],
   filters: RadarFilters,
   now: number,
-  opts: { rematch?: boolean; source?: JobDoc["source"] } = {},
+  opts: { rematch?: boolean; source?: JobDoc["source"]; maxAgeMs?: number } = {},
 ): PollPlan {
   const feed = feedOf(company);
   const make = (j: NormalizedJob, isNew: boolean): { id: string; job: JobDoc } => ({
@@ -86,7 +97,8 @@ export function planPoll(
   });
 
   const matching = jobs.filter((j) => matchesFilters(j, filters));
-  const fresh = newJobs(matching, company.seenIds);
+  // New to us AND (if a window is set) posted recently: a re-published old posting isn't news.
+  const fresh = newJobs(matching, company.seenIds).filter((j) => !opts.maxAgeMs || isFresh(j.postedAt, now, opts.maxAgeMs, true));
   const newMatches = fresh.map((j) => make(j, true));
 
   let upserts = newMatches;
@@ -94,6 +106,8 @@ export function planPoll(
     const freshIds = new Set(fresh.map((j) => j.externalId));
     const baseline = matching
       .filter((j) => !freshIds.has(j.externalId))
+      // Currently open roles are kept only if they were posted inside the window (when one is set).
+      .filter((j) => !opts.maxAgeMs || isFresh(j.postedAt, now, opts.maxAgeMs))
       .sort((a, b) => (b.postedAt ?? 0) - (a.postedAt ?? 0))
       .slice(0, MAX_BASELINE_MATCHES)
       .map((j) => make(j, false));

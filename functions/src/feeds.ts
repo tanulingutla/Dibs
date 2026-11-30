@@ -17,7 +17,9 @@ import {
   backoffMinutes,
   companyNameFromRef,
   diffFeed,
+  isFresh,
   isGone,
+  MAX_POSTING_AGE_MS,
   detectFromHtml,
   detectFromUrl,
   feedKey,
@@ -175,7 +177,7 @@ export async function followCompany(uid: string, ref: DocumentReference, c: Comp
   const user = await ctx.getUser(uid);
   try {
     const { jobs, count } = await currentJobs(ats, c.careersUrl, null);
-    const plan = planPoll(ref.id, { ...c, ats, name }, jobs, user.filters, ctx.now);
+    const plan = planPoll(ref.id, { ...c, ats, name }, jobs, user.filters, ctx.now, { maxAgeMs: MAX_POSTING_AGE_MS });
     const analyses = await enrich(key, ats, plan.upserts.map((u) => u.job), ctx, false);
     for (const u of plan.upserts) ctx.writer.create(db().doc(`users/${uid}/jobs/${u.id}`), { ...u.job, analysis: analyses.get(u.job.externalId) ?? u.job.analysis });
     ctx.writer.update(ref, { seenIds: plan.seenIds, jobCount: count, lastPolledAt: ctx.now, lastError: null });
@@ -222,7 +224,10 @@ async function pollFeed(feedId: string, feed: FeedDoc, ctx: RunCtx): Promise<boo
     return false;
   }
 
-  const { fresh, nextSeen } = diffFeed(seenList, result.jobs, result.extraSeen);
+  const diff = diffFeed(seenList, result.jobs, result.extraSeen);
+  const nextSeen = diff.nextSeen;
+  // Only postings from the last 2 days count as news (old postings re-published or newly listed don't).
+  const fresh = diff.fresh.filter((j) => isFresh(j.postedAt, ctx.now, MAX_POSTING_AGE_MS, true));
   ctx.writer.set(seenRef(feedId), { ids: nextSeen, at: ctx.now });
   ctx.writer.update(ref, { lastPolledAt: ctx.now, nextPollAt: ctx.now + POLL_EVERY_MS, failures: 0, lastError: null, jobCount: result.count });
   if (!fresh.length) return false;

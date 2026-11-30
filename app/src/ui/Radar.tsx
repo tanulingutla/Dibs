@@ -34,6 +34,13 @@ import { useNav } from "./nav";
 /** The user's Vault + declared skills, for per-job fit on cards (same calculation as the alert email). */
 const FitContext = createContext<{ records: VaultRecord[]; user: FitUser }>({ records: [], user: { skills: [] } });
 
+const HOUR = 3_600_000;
+const WINDOWS = [
+  { label: "Last hour", ms: HOUR },
+  { label: "Last 24 hours", ms: 24 * HOUR },
+  { label: "Last 2 days", ms: 48 * HOUR },
+];
+
 export function Radar() {
   const vault = useVault();
   const [user, setUser] = useState<FitUser>({ skills: [] });
@@ -47,7 +54,7 @@ export function Radar() {
   const companies = useCompanies();
   const jobs = useJobs();
   const [settings, setSettings] = useState<RadarSettings | null>(null);
-  const [view, setView] = useState<"new" | "all">("new");
+  const [windowMs, setWindowMs] = useState<number>(WINDOWS[2].ms);
   const [checking, setChecking] = useState(false);
   const [checkResults, setCheckResults] = useState<CheckResult[] | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -68,8 +75,10 @@ export function Radar() {
     checkNow(todo, settings.filters).catch(setError);
   }, [settings, companies.items, baselined]);
 
-  const newJobs = jobs.items.filter((j) => j.isNew);
-  const shown = view === "new" ? newJobs : jobs.items;
+  const now = Date.now();
+  // Only roles posted in the chosen window (1 hour to 2 days); undated ones use when we first saw them.
+  const inWindow = (j: Job, ms: number) => now - (j.postedAt ?? j.firstSeenAt) <= ms;
+  const shown = jobs.items.filter((j) => inWindow(j, windowMs));
   const sorted = useMemo(
     () => [...shown].sort((a, b) => (b.postedAt ?? b.firstSeenAt) - (a.postedAt ?? a.firstSeenAt)),
     [shown],
@@ -110,19 +119,18 @@ export function Radar() {
         {settings && <MatchingLine filters={settings.filters} />}
         <p className="muted small">
           {companies.items.length
-            ? `Checked every 2 minutes.${lastPolled ? ` Last check ${formatAgo(lastPolled, Date.now()).replace("posted ", "")}.` : ""}`
+            ? `Roles posted in the last 2 days. Checked every 2 minutes.${lastPolled ? ` Last check ${formatAgo(lastPolled, Date.now()).replace("posted ", "")}.` : ""}`
             : "Add the companies you want to work at (right). Their new roles that match your profile appear here."}
         </p>
         {checkResults && <CheckSummary results={checkResults} onClose={() => setCheckResults(null)} />}
         {error ? <ErrorNote error={error} /> : null}
-        {jobs.items.length > 0 && (
-          <div className="seg" role="group" aria-label="Which jobs">
-            <button aria-pressed={view === "new"} onClick={() => setView("new")}>
-              New since you started <span className="filter__count">{newJobs.length}</span>
-            </button>
-            <button aria-pressed={view === "all"} onClick={() => setView("all")}>
-              All open matches <span className="filter__count">{jobs.items.length}</span>
-            </button>
+        {companies.items.length > 0 && (
+          <div className="seg" role="group" aria-label="Posted within">
+            {WINDOWS.map((w) => (
+              <button key={w.ms} aria-pressed={windowMs === w.ms} onClick={() => setWindowMs(w.ms)}>
+                {w.label} <span className="filter__count">{jobs.items.filter((j) => inWindow(j, w.ms)).length}</span>
+              </button>
+            ))}
           </div>
         )}
       </Card>
@@ -132,10 +140,8 @@ export function Radar() {
       ) : jobs.loading || companies.loading ? (
         <SkeletonList rows={3} label="Loading jobs" />
       ) : companies.items.length === 0 ? null : sorted.length === 0 ? (
-        <Empty title={view === "new" ? "No new postings yet" : "No open roles match your filters"}>
-          {view === "new"
-            ? "Postings that appear after you added a company show up here (and in your inbox). Switch to “All open matches” to see current roles."
-            : "Try adding roles or widening locations in your Profile."}
+        <Empty title={`No matching roles posted in the ${WINDOWS.find((w) => w.ms === windowMs)!.label.toLowerCase()}`}>
+          New roles appear here, and in your inbox, within minutes of being posted. To see more, add companies or roles in your Profile.
         </Empty>
       ) : (
         <ul className="job-list">

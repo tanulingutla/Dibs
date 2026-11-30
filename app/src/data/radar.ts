@@ -22,6 +22,7 @@ import {
   fetchFeed,
   hasFeed,
   parseList,
+  MAX_POSTING_AGE_MS,
   planPoll,
   greenhouseJobsUrl,
   resolveCompanyByName,
@@ -233,7 +234,7 @@ export interface CheckResult {
 
 /** Write a poll plan: update the company and create job docs that don't exist yet. */
 export async function applyPlan(c: Company, jobs: NormalizedJob[], filters: RadarFilters, opts: { rematch?: boolean; source?: JobDoc["source"] } = {}) {
-  const plan = planPoll(c.id, c, jobs, filters, Date.now(), opts);
+  const plan = planPoll(c.id, c, jobs, filters, Date.now(), { maxAgeMs: MAX_POSTING_AGE_MS, ...opts });
   const existing = new Set<string>();
   // Only check the ones we may write; Firestore "in" supports 30 ids per query.
   const ids = plan.upserts.map((u) => u.id);

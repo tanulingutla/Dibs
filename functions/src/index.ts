@@ -117,6 +117,9 @@ export const cleanup = onSchedule({ schedule: "every day 04:00", region: REGION,
   };
   // Sent (or failed) alert emails older than 7 days.
   await deleteAll(db.collection("mail").where("createdAt", "<", new Date(now - 7 * 86_400_000)));
+  // Users' matched jobs first seen more than 7 days ago (the radar only shows the last 2 days;
+  // anything the user tracked was copied to their applications).
+  await deleteAll(db.collectionGroup("jobs").where("firstSeenAt", "<", now - 7 * 86_400_000));
   // AI analyses/embeddings for postings older than 45 days.
   await deleteAll(db.collection("postingCache").where("at", "<", now - 45 * 86_400_000));
   // Feeds nobody follows any more.

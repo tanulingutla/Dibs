@@ -241,3 +241,29 @@ describe("shared feed poller decisions", () => {
     expect(m.message.html).toContain("4 more matching jobs");
   });
 });
+
+import { isFresh, MAX_POSTING_AGE_MS, planPoll as plan2 } from "./radar";
+
+describe("freshness window (1 minute to 2 days)", () => {
+  const H = 3_600_000;
+  const now = 1_000 * H;
+  const job = (id: string, postedAt: number | null) =>
+    ({ externalId: id, title: "Software Engineer", location: "", department: "", remote: false, url: "https://x.co/" + id, applyUrl: "https://x.co/" + id, postedAt, postedAtPrecision: postedAt ? "exact" : "unknown", description: "" }) as never;
+  const filters = { titleKeywords: ["software engineer"], excludeKeywords: [], locations: [] };
+  const company = (seenIds: string[] | null) => ({ name: "Acme", ats: { kind: "greenhouse" as const, token: "acme" }, careersUrl: "https://x.co", seenIds });
+
+  it("isFresh", () => {
+    expect(isFresh(now - 47 * H, now)).toBe(true);
+    expect(isFresh(now - 49 * H, now)).toBe(false);
+    expect(isFresh(null, now)).toBe(false);
+    expect(isFresh(null, now, MAX_POSTING_AGE_MS, true)).toBe(true);
+  });
+  it("first look keeps only roles posted in the last 2 days", () => {
+    const p = plan2("c", company(null), [job("new", now - 3 * H), job("old", now - 30 * 24 * H), job("undated", null)], filters, now, { maxAgeMs: MAX_POSTING_AGE_MS });
+    expect(p.upserts.map((u) => u.job.externalId)).toEqual(["new"]);
+  });
+  it("a newly listed but old posting is not news; an undated new one is", () => {
+    const p = plan2("c", company(["a"]), [job("a", now - H), job("reposted", now - 10 * 24 * H), job("undated", null), job("b", now - 60_000)], filters, now, { maxAgeMs: MAX_POSTING_AGE_MS });
+    expect(p.newMatches.map((u) => u.job.externalId).sort()).toEqual(["b", "undated"]);
+  });
+});
